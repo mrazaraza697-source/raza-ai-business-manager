@@ -1226,59 +1226,86 @@ async function signIn() {
   const email = document.getElementById("authEmail").value.trim();
   const password = document.getElementById("authPassword").value;
   const message = document.getElementById("authMessage");
+  const loginButton = document.querySelector('button[onclick="signIn()"]');
 
   if (!email || !password) {
     message.textContent = "Email aur password enter karein.";
     return;
   }
 
+  if (loginButton) loginButton.disabled = true;
   message.textContent = "Login ho raha hai...";
 
-  const { error } = await window.razaSupabase.auth.signInWithPassword({
-    email,
-    password
-  });
+  let timeoutId;
 
-  if (error) {
-    message.textContent = error.message;
-    return;
+  try {
+    const result = await Promise.race([
+      window.razaSupabase.auth.signInWithPassword({ email, password }),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error("Login timeout. Internet connection check karke dobara try karein.")),
+          20000
+        );
+      })
+    ]);
+
+    if (result.error) {
+      message.textContent = result.error.message;
+      return;
+    }
+
+    message.textContent = "Login successful!";
+    await updateAuthUI();
+    openPage("dashboard");
+  } catch (error) {
+    message.textContent = error.message || "Login failed. Dobara try karein.";
+    console.error("RAZA AI Login Error:", error);
+  } finally {
+    clearTimeout(timeoutId);
+    if (loginButton) loginButton.disabled = false;
   }
-
-  message.textContent = "Login successful!";
-  await updateAuthUI();
-  openPage("dashboard");
 }
 
 async function signOut() {
-  const { error } = await window.razaSupabase.auth.signOut();
+  const message = document.getElementById("authMessage");
 
-  document.getElementById("authMessage").textContent =
-    error ? error.message : "Logout successful.";
-
-  await updateAuthUI();
+  try {
+    const { error } = await window.razaSupabase.auth.signOut();
+    message.textContent = error ? error.message : "Logout successful.";
+    await updateAuthUI();
+  } catch (error) {
+    message.textContent = error.message || "Logout failed.";
+    console.error("RAZA AI Logout Error:", error);
+  }
 }
 
 async function updateAuthUI() {
-  const { data, error } = await window.razaSupabase.auth.getUser();
-
   const status = document.getElementById("authStatus");
   const signOutBtn = document.getElementById("signOutBtn");
   const authCard = document.getElementById("authCard");
 
-  if (error) {
-    status.textContent = "Auth error";
-    return;
-  }
+  try {
+    const { data, error } = await window.razaSupabase.auth.getUser();
+    if (error) throw error;
 
-  if (data.user) {
-    status.textContent = "Signed in: " + data.user.email;
-    signOutBtn.hidden = false;
-    authCard.hidden = true;
-    await loadSavedCreationsList();
-  } else {
-    status.textContent = "Not signed in";
-    signOutBtn.hidden = true;
-    authCard.hidden = false;
+    if (data.user) {
+      status.textContent = "Signed in: " + data.user.email;
+      signOutBtn.hidden = false;
+      authCard.hidden = true;
+
+      try {
+        await loadSavedCreationsList();
+      } catch (e) {
+        console.error("Saved creations loading error:", e);
+      }
+    } else {
+      status.textContent = "Not signed in";
+      signOutBtn.hidden = true;
+      authCard.hidden = false;
+    }
+  } catch (error) {
+    status.textContent = "Auth error: " + error.message;
+    console.error("RAZA AI Auth Error:", error);
   }
 }
 
