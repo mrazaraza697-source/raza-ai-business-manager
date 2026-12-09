@@ -1487,24 +1487,38 @@ async function loadFacebookConnectionStatus() {
   }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const params = new URLSearchParams(window.location.search);
   const result = params.get("facebook");
+  const reason = params.get("reason");
   const status = document.getElementById("facebookConnectionStatus");
 
-  if (result === "connected" && status) {
-    status.textContent = "Facebook Page connected successfully";
-    status.style.color = "#178568";
+  if (result === "error" && status) {
+    // Keep the callback result visible. Previously the async status check
+    // immediately overwrote this message with "Not connected yet".
+    const messages = {
+      login_cancelled: "Meta login was cancelled.",
+      page_not_available: "Meta login completed, but The Beauty Vault Page was not returned. Check Page access and permissions.",
+      connection_failed: "Meta returned to RAZA AI, but saving the Page connection failed. Check the Vercel runtime log for the callback error."
+    };
+    status.textContent = messages[reason] || "Facebook connection failed. Check the callback error in Vercel runtime logs.";
+    status.style.color = "#b45309";
     window.history.replaceState({}, "", window.location.pathname);
-  } else if (result === "error" && status) {
-    const reason = params.get("reason");
-    status.textContent = reason === "page_not_available"
-      ? "Page not returned by Meta. Check Page access and permissions."
-      : "Facebook connection did not complete. Please try again.";
+    return;
+  }
+
+  if (result === "connected" && status) {
+    status.textContent = "Meta callback succeeded — verifying saved Page connection...";
+    status.style.color = "#178568";
     window.history.replaceState({}, "", window.location.pathname);
   }
 
-  loadFacebookConnectionStatus();
+  await loadFacebookConnectionStatus();
+
+  if (result === "connected" && status && status.textContent === "Not connected yet") {
+    status.textContent = "Meta callback succeeded, but no saved Page connection was found. Check the Supabase save/status query.";
+    status.style.color = "#b45309";
+  }
 });
 </script>
 
