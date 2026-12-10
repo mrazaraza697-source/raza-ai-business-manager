@@ -1631,7 +1631,9 @@ async function deleteWorkspaceTask(id) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  checkWorkspaceTaskReminders();\n  window.setInterval(checkWorkspaceTaskReminders, 60000);\n  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWorkspaceTaskReminders(); });
+  checkWorkspaceTaskReminders();
+  window.setInterval(checkWorkspaceTaskReminders, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWorkspaceTaskReminders(); });
   const params = new URLSearchParams(window.location.search);
   const result = params.get("facebook");
   const reason = params.get("reason");
