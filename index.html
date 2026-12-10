@@ -1560,7 +1560,8 @@ async function loadWorkspaceTasks() {
     const { data, error } = await window.razaSupabase.from("tasks").select("id,title,description,status,due_date,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     list.innerHTML = "";
-    if (!data || !data.length) { list.textContent = "Abhi koi task save nahi. Pehla task upar se add karein."; return; }\n    checkWorkspaceTaskReminders();
+    if (!data || !data.length) { list.textContent = "Abhi koi task save nahi. Pehla task upar se add karein."; return; }
+    checkWorkspaceTaskReminders();
     data.forEach(task => {
       const card = document.createElement("div");
       card.style.cssText = "padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:8px;";
@@ -1629,7 +1630,8 @@ async function deleteWorkspaceTask(id) {
   } catch(error) { document.getElementById("taskMessage").textContent="Delete nahi hua: "+error.message; }
 }
 
-document.addEventListener("DOMContentLoaded", async () => {\n  checkWorkspaceTaskReminders();\n  window.setInterval(checkWorkspaceTaskReminders, 60000);\n  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWorkspaceTaskReminders(); });
+document.addEventListener("DOMContentLoaded", async () => {
+  checkWorkspaceTaskReminders();\n  window.setInterval(checkWorkspaceTaskReminders, 60000);\n  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWorkspaceTaskReminders(); });
   const params = new URLSearchParams(window.location.search);
   const result = params.get("facebook");
   const reason = params.get("reason");
