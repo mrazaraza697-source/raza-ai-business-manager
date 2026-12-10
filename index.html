@@ -161,7 +161,21 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
 </article>
       </section>
 
-      <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div><div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="taskStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0" aria-live="polite"></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
+      <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div>
+        <article class="card activity-card" style="margin-top:0;margin-bottom:18px">
+          <div class="section-title"><h2>RAZA TECH AI — Goal Planner</h2><span>AI plan • Owner approval required</span></div>
+          <p class="card-description">Apna business goal likhein. AI aapko practical steps, priority aur timeline suggest karega. Plan tabhi task list mein save hoga jab aap khud approval dein.</p>
+          <div class="fields">
+            <div class="field full"><label for="plannerGoal">Business goal</label><input id="plannerGoal" maxlength="300" placeholder="e.g. The Beauty Vault ki monthly sales improve karna"></div>
+            <div class="field"><label for="plannerDeadline">Target date <span class="optional">(optional)</span></label><input id="plannerDeadline" type="date"></div>
+            <div class="field"><label for="plannerPriority">Priority</label><select id="plannerPriority"><option value="AI suggest kare">AI suggest kare</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select></div>
+            <div class="field full"><label for="plannerDetails">Extra details <span class="optional">(optional)</span></label><textarea id="plannerDetails" maxlength="2000" placeholder="Budget, available time, products ya koi important limitation..."></textarea></div>
+          </div>
+          <div class="form-actions"><button class="btn" id="generateGoalPlanButton" onclick="generateWorkspacePlan()">✳ Generate goal plan</button><button class="btn btn-secondary" id="saveGoalPlanButton" onclick="saveWorkspacePlanAsTask()" disabled>＋ Approve & save as task</button></div>
+          <p class="hint" id="plannerMessage" role="status" aria-live="polite">AI sirf plan suggest karega. Aapki approval ke baghair task create nahi hoga.</p>
+          <div class="output-box" id="plannerOutput" aria-live="polite" data-placeholder="Aapka AI goal plan yahan nazar aayega." style="min-height:180px"></div>
+        </article>
+        <div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="taskStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0" aria-live="polite"></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
 
       <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your business copilot</div><h1>AI Assistant</h1><p class="page-subtitle">Ask for help with planning, marketing, customer communication, or day-to-day business tasks.</p></div></div>
         <div class="form-layout"><article class="card form-card"><h2>What can I help with?</h2><p class="card-description">Share the goal and any important context. Review suggestions before acting on them.</p><div class="fields"><div class="field full"><label for="ask">Your task or question</label><textarea id="ask" placeholder="For example: suggest a 3-step launch plan for my new service..."></textarea></div></div><div class="form-actions"><button class="btn" onclick="askAI()">✳&nbsp; Ask assistant</button></div><p class="hint">AI responses can be inaccurate. Verify important facts and business decisions.</p></article>
@@ -1786,6 +1800,76 @@ async function loadWorkspaceTasks() {
   } catch (error) {
     console.error("RAZA TECH AI task load error:", error);
     list.textContent = "Tasks load nahi ho sake: " + error.message;
+  }
+}
+
+
+async function generateWorkspacePlan() {
+  const goal = document.getElementById("plannerGoal").value.trim();
+  const deadline = document.getElementById("plannerDeadline").value;
+  const priority = document.getElementById("plannerPriority").value;
+  const details = document.getElementById("plannerDetails").value.trim();
+  const output = document.getElementById("plannerOutput");
+  const message = document.getElementById("plannerMessage");
+  const generateButton = document.getElementById("generateGoalPlanButton");
+  const saveButton = document.getElementById("saveGoalPlanButton");
+  if (!goal) { message.textContent = "Pehle apna business goal likhein."; return; }
+  saveButton.disabled = true;
+  generateButton.disabled = true;
+  generateButton.textContent = "AI plan bana raha hai...";
+  output.textContent = "RAZA TECH AI aapka goal analyze kar raha hai...";
+  message.textContent = "Plan tayyar ho raha hai. Is dauran koi task create nahi hoga.";
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Pehle login karein.");
+    const { data: memories, error: memoryError } = await window.razaSupabase.from("ai_memories")
+      .select("memory").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+    if (memoryError) throw memoryError;
+    const businessInfo = (memories || []).map(item => "- " + item.memory).join("\n").slice(0, 2500);
+    const result = await callAI("tasks", {
+      business: localStorage.getItem("raza_workspace_name") || "RAZA TECHNOLOGIES AI",
+      task: goal, goals: goal, deadline: deadline || "", priority, details, businessInfo
+    });
+    output.textContent = result;
+    saveButton.disabled = false;
+    message.textContent = "AI plan ready hai. Review karein; pasand ho to Approve & save as task click karein.";
+  } catch (error) {
+    output.textContent = "Error: " + error.message;
+    message.textContent = "Plan generate nahi hua. Aap dobara try kar sakte hain.";
+  } finally {
+    generateButton.disabled = false;
+    generateButton.textContent = "✳ Generate goal plan";
+  }
+}
+
+async function saveWorkspacePlanAsTask() {
+  const goal = document.getElementById("plannerGoal").value.trim();
+  const plan = document.getElementById("plannerOutput").textContent.trim();
+  const deadline = document.getElementById("plannerDeadline").value;
+  const message = document.getElementById("plannerMessage");
+  const button = document.getElementById("saveGoalPlanButton");
+  if (!goal || !plan || plan.startsWith("Error:") || plan.includes("analyze kar raha hai")) {
+    message.textContent = "Pehle AI plan generate karein.";
+    return;
+  }
+  if (!confirm("Kya aap is AI plan ko apni My Tasks list mein save karna chahte hain?")) return;
+  button.disabled = true;
+  message.textContent = "Aapka approved plan cloud mein save ho raha hai...";
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Pehle login karein.");
+    const payload = {
+      user_id: user.id, title: ("Goal: " + goal).slice(0, 180),
+      description: plan.slice(0, 3000), status: "pending"
+    };
+    if (deadline) payload.due_date = new Date(deadline + "T23:59:00").toISOString();
+    const { error } = await window.razaSupabase.from("tasks").insert(payload);
+    if (error) throw error;
+    message.textContent = "Approved AI plan My Tasks mein save ho gaya.";
+    await loadWorkspaceTasks();
+  } catch (error) {
+    message.textContent = "Plan save nahi hua: " + error.message;
+    button.disabled = false;
   }
 }
 
