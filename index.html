@@ -365,6 +365,12 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
       </section>
 
       <section class="page" id="reports"><div class="page-heading"><div><div class="eyebrow">Make informed decisions</div><h1>Business Reports</h1><p class="page-subtitle">Share your own business data for a grounded performance summary and actionable recommendations.</p></div></div>
+        <article class="card" style="margin-bottom:18px">
+          <div class="section-title"><h2>AI Daily Task Report</h2><span>Live data from My Tasks</span></div>
+          <p class="card-description">RAZA TECH AI aapke saved tasks ka summary banayega: status, overdue items, aaj due tasks aur recently completed work. Sales ya revenue ka koi andaza nahi lagaya jayega.</p>
+          <div class="form-actions"><button class="btn" id="dailyTaskReportButton" onclick="generateDailyTaskReport()">✳&nbsp; Generate daily task report</button></div>
+          <div class="output-box" id="dailyTaskReportOutput" aria-live="polite" data-placeholder="Aapki real task activity ka daily report yahan nazar aayega."></div>
+        </article>
         <div class="notice"><strong>Your data, your context:</strong> Only figures you enter are analyzed. This page does not connect to live accounts.</div>
         <div class="form-layout"><article class="card form-card"><h2>Reporting data</h2><p class="card-description">Enter comparable figures and a reporting period where available. Leave unknown values blank.</p><div class="fields">
           <div class="field"><label for="reportBusiness">Business name</label><input id="reportBusiness" placeholder="Your business"></div><div class="field"><label for="reportPeriod">Reporting period</label><input id="reportPeriod" placeholder="e.g. October 2026"></div>
@@ -1117,6 +1123,82 @@ async function generateAutomationPlan() {
     rules: document.getElementById("automationRules").value.trim(),
     details
   }, "automationOutput", button);
+}
+
+async function generateDailyTaskReport() {
+  const output = document.getElementById("dailyTaskReportOutput");
+  const button = document.getElementById("dailyTaskReportButton");
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = "Tasks load ho rahe hain...";
+  output.textContent = "Aapke cloud tasks read kiye ja rahe hain...";
+
+  try {
+    const supabase = window.razaSupabase;
+    if (!supabase) throw new Error("Supabase connection available nahi hai.");
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) throw new Error("Pehle RAZA AI account mein login karein.");
+
+    const { data, error } = await supabase
+      .from("tasks")
+      .select("title,description,status,due_date,created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    const tasks = data || [];
+    const now = new Date();
+    const dayStart = new Date(now);
+    dayStart.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(dayStart);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const counts = { pending: 0, in_progress: 0, completed: 0 };
+    const overdue = [];
+    const dueToday = [];
+    const completedToday = [];
+
+    tasks.forEach(task => {
+      if (Object.prototype.hasOwnProperty.call(counts, task.status)) counts[task.status]++;
+      if (task.due_date && task.status !== "completed") {
+        const due = new Date(task.due_date);
+        if (due < now) overdue.push({ title: task.title, due: due.toLocaleString() });
+        else if (due >= dayStart && due < tomorrow) dueToday.push({ title: task.title, due: due.toLocaleTimeString() });
+      }
+      if (task.status === "completed" && task.created_at && new Date(task.created_at) >= dayStart) {
+        completedToday.push(task.title);
+      }
+    });
+
+    const reportFacts = {
+      generated_at: now.toLocaleString(),
+      total_tasks_loaded: tasks.length,
+      status_counts: counts,
+      overdue_tasks: overdue,
+      tasks_due_today: dueToday,
+      completed_tasks_created_today: completedToday,
+      task_records_limit: 100
+    };
+
+    if (!tasks.length) {
+      output.textContent = "Abhi cloud mein koi task nahi mila. My Tasks mein task add karne ke baad report generate karein.";
+      return;
+    }
+
+    button.textContent = "AI report bana raha hai...";
+    const prompt = "Create a concise daily task activity report for the business owner using ONLY these task facts. Explain priorities and practical next steps. Do not invent revenue, sales, customers, or business performance. Do not treat task creation date as completion date. Mention that the report covers up to 100 most recently created task records.\n\nTASK FACTS:\n" + JSON.stringify(reportFacts, null, 2);
+    const result = await callAI("reports", {
+      business: localStorage.getItem("raza_workspace_name") || "RAZA TECHNOLOGIES AI",
+      period: "Daily task activity — " + now.toLocaleDateString(),
+      details: prompt
+    });
+    output.textContent = result;
+  } catch (error) {
+    output.textContent = "Report generate nahi hua: " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+  }
 }
 
 async function generateBusinessReport() {
