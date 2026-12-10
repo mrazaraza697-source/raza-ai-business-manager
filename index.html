@@ -664,7 +664,7 @@ window.askAI = async function () {
     const { data, error } = await window.razaSupabase.from("ai_memories")
       .select("memory").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
     if (error) throw error;
-    businessInfo = (data || []).map(item => "- " + item.memory).join("\\n").slice(0, 6000);
+    businessInfo = (data || []).map(item => "- " + item.memory).join("\n").slice(0, 6000);
   } catch (error) {
     const status = document.getElementById("aiMemoryStatus");
     if (status) status.textContent = "Memory load nahi hui; AI is request ko saved memory ke baghair process karega. " + error.message;
@@ -699,11 +699,17 @@ async function loadAIMemories() {
         const content = document.createElement("p");
         content.textContent = item.memory;
         content.style.cssText = "margin:0;white-space:pre-wrap;flex:1";
+        const actions = document.createElement("div");
+        actions.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
+        const edit = document.createElement("button");
+        edit.type = "button"; edit.className = "btn btn-secondary btn-small";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => editAIMemory(item.id, item.memory));
         const remove = document.createElement("button");
         remove.type = "button"; remove.className = "btn btn-secondary btn-small";
         remove.textContent = "Delete";
         remove.addEventListener("click", () => deleteAIMemory(item.id));
-        row.append(content, remove); list.append(row);
+        actions.append(edit, remove); row.append(content, actions); list.append(row);
       });
     }
     if (status) status.textContent = (data || []).length + " private memories saved. Only your signed-in account can access them.";
@@ -729,6 +735,27 @@ async function saveAIMemory() {
     await loadAIMemories();
   } catch (error) {
     if (status) status.textContent = "Save nahi hua: " + error.message + " — Supabase SQL setup check karein.";
+  }
+}
+
+async function editAIMemory(id, currentMemory) {
+  const updatedMemory = prompt("AI memory edit karein:", currentMemory);
+  if (updatedMemory === null) return;
+  const memory = updatedMemory.trim();
+  const status = document.getElementById("aiMemoryStatus");
+  if (!memory) { if (status) status.textContent = "Memory khaali nahi ho sakti."; return; }
+  if (memory.length > 1000) { if (status) status.textContent = "Memory 1000 characters se chhoti honi chahiye."; return; }
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Login required.");
+    const { error } = await window.razaSupabase.from("ai_memories")
+      .update({ memory, updated_at: new Date().toISOString() })
+      .eq("id", id).eq("user_id", user.id);
+    if (error) throw error;
+    if (status) status.textContent = "Memory update ho gayi.";
+    await loadAIMemories();
+  } catch (error) {
+    if (status) status.textContent = "Update nahi hua: " + error.message;
   }
 }
 
