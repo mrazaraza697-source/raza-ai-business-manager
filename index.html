@@ -166,6 +166,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
       <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your business copilot</div><h1>AI Assistant</h1><p class="page-subtitle">Ask for help with planning, marketing, customer communication, or day-to-day business tasks.</p></div></div>
         <div class="form-layout"><article class="card form-card"><h2>What can I help with?</h2><p class="card-description">Share the goal and any important context. Review suggestions before acting on them.</p><div class="fields"><div class="field full"><label for="ask">Your task or question</label><textarea id="ask" placeholder="For example: suggest a 3-step launch plan for my new service..."></textarea></div></div><div class="form-actions"><button class="btn" onclick="askAI()">✳&nbsp; Ask assistant</button></div><p class="hint">AI responses can be inaccurate. Verify important facts and business decisions.</p></article>
           <article class="card output-card"><div class="output-top"><h2>Assistant response</h2><span class="output-status">AI draft</span></div><div class="output-box" id="answer" aria-live="polite" data-placeholder="Your answer will appear here."></div><div class="form-actions"><button class="btn btn-secondary btn-small" onclick="saveOutput('answer')">Save response</button></div></article></div>
+        <article class="card activity-card" style="margin-top:16px"><div class="section-title"><h2>RAZA TECH AI Memory</h2><button class="btn btn-secondary btn-small" onclick="loadAIMemories()">↻ Refresh</button></div><p class="card-description">Yahan woh business facts aur preferences save karein jinhein RAZA TECH AI future chats mein yaad rakhe. Sirf aapki saved memories AI ko di jayengi.</p><div class="fields"><div class="field full"><label for="aiMemoryInput">Memory to remember</label><textarea id="aiMemoryInput" maxlength="1000" placeholder="Example: The Beauty Vault ka brand style black, dark green aur gold luxury theme hai."></textarea></div></div><div class="form-actions"><button class="btn" onclick="saveAIMemory()">＋ Save memory</button></div><p class="hint" id="aiMemoryStatus" role="status" aria-live="polite">Login karein to apni private AI memories manage kar sakte hain.</p><div id="aiMemoryList"><p class="hint">Saved memories yahan nazar aayengi.</p></div></article>
       </section>
 
       <section class="page" id="content"><div class="page-heading"><div><div class="eyebrow">Create and refine</div><h1>Content Studio</h1><p class="page-subtitle">Create a platform-ready social media draft that sounds right for your business.</p></div></div>
@@ -416,6 +417,7 @@ function showPage(id, button) {
   document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
   if (button) button.classList.add("active");
   if (id === "tasks") loadWorkspaceTasks();
+  if (id === "assistant") loadAIMemories();
 }
 
 
@@ -648,18 +650,129 @@ async function runAI(handler, payload, outputId, button) {
 
 window.askAI = async function () {
   const input = document.getElementById("ask");
-  const button = document.querySelector("#assistant button");
+  const button = document.querySelector("#assistant .form-card button");
 
   if (!input || !input.value.trim()) {
     alert("Apna task likhein.");
     return;
   }
 
+  let businessInfo = "";
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Please login first.");
+    const { data, error } = await window.razaSupabase.from("ai_memories")
+      .select("memory").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
+    if (error) throw error;
+    businessInfo = (data || []).map(item => "- " + item.memory).join("\n").slice(0, 6000);
+  } catch (error) {
+    const status = document.getElementById("aiMemoryStatus");
+    if (status) status.textContent = "Memory load nahi hui; AI is request ko saved memory ke baghair process karega. " + error.message;
+  }
+
   await runAI("assistant", {
     prompt: input.value.trim(),
-    task: "business assistance"
+    task: "business assistance",
+    businessInfo: businessInfo || "No user-approved long-term memories saved."
   }, "answer", button);
 };
+
+async function loadAIMemories() {
+  const list = document.getElementById("aiMemoryList");
+  const status = document.getElementById("aiMemoryStatus");
+  if (!list || !window.razaSupabase) return;
+  list.textContent = "Memories load ho rahi hain...";
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Memories dekhne ke liye login karein.");
+    const { data, error } = await window.razaSupabase.from("ai_memories")
+      .select("id,memory,created_at").eq("user_id", user.id)
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) throw error;
+    list.innerHTML = "";
+    if (!data || !data.length) {
+      list.textContent = "Abhi koi memory save nahi. Upar se pehli memory add karein.";
+    } else {
+      data.forEach(item => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)";
+        const content = document.createElement("p");
+        content.textContent = item.memory;
+        content.style.cssText = "margin:0;white-space:pre-wrap;flex:1";
+        const actions = document.createElement("div");
+        actions.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
+        const edit = document.createElement("button");
+        edit.type = "button"; edit.className = "btn btn-secondary btn-small";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => editAIMemory(item.id, item.memory));
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.className = "btn btn-secondary btn-small";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => deleteAIMemory(item.id));
+        actions.append(edit, remove); row.append(content, actions); list.append(row);
+      });
+    }
+    if (status) status.textContent = (data || []).length + " private memories saved. Only your signed-in account can access them.";
+  } catch (error) {
+    list.textContent = "Memory load nahi hui: " + error.message;
+    if (status) status.textContent = "Pehle Supabase mein supabase/ai-memory.sql run karein, phir login karke refresh karein.";
+  }
+}
+
+async function saveAIMemory() {
+  const input = document.getElementById("aiMemoryInput");
+  const status = document.getElementById("aiMemoryStatus");
+  const memory = input?.value.trim();
+  if (!memory) { if (status) status.textContent = "Pehle memory likhein."; return; }
+  if (memory.length > 1000) { if (status) status.textContent = "Memory 1000 characters se chhoti honi chahiye."; return; }
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Pehle login karein.");
+    const { error } = await window.razaSupabase.from("ai_memories").insert({ user_id: user.id, memory });
+    if (error) throw error;
+    input.value = "";
+    if (status) status.textContent = "Memory securely save ho gayi.";
+    await loadAIMemories();
+  } catch (error) {
+    if (status) status.textContent = "Save nahi hua: " + error.message + " — Supabase SQL setup check karein.";
+  }
+}
+
+async function editAIMemory(id, currentMemory) {
+  const updatedMemory = prompt("AI memory edit karein:", currentMemory);
+  if (updatedMemory === null) return;
+  const memory = updatedMemory.trim();
+  const status = document.getElementById("aiMemoryStatus");
+  if (!memory) { if (status) status.textContent = "Memory khaali nahi ho sakti."; return; }
+  if (memory.length > 1000) { if (status) status.textContent = "Memory 1000 characters se chhoti honi chahiye."; return; }
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Login required.");
+    const { error } = await window.razaSupabase.from("ai_memories")
+      .update({ memory, updated_at: new Date().toISOString() })
+      .eq("id", id).eq("user_id", user.id);
+    if (error) throw error;
+    if (status) status.textContent = "Memory update ho gayi.";
+    await loadAIMemories();
+  } catch (error) {
+    if (status) status.textContent = "Update nahi hua: " + error.message;
+  }
+}
+
+async function deleteAIMemory(id) {
+  if (!confirm("Kya aap ye AI memory delete karna chahte hain?")) return;
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Login required.");
+    const { error } = await window.razaSupabase.from("ai_memories")
+      .delete().eq("id", id).eq("user_id", user.id);
+    if (error) throw error;
+    await loadAIMemories();
+  } catch (error) {
+    const status = document.getElementById("aiMemoryStatus");
+    if (status) status.textContent = "Delete nahi hua: " + error.message;
+  }
+}
 async function runAI(handler, payload, outputId, button) {
   const output = document.getElementById(outputId);
   const originalText = button ? button.textContent : "";
