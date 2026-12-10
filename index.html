@@ -1933,7 +1933,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // immediately overwrote this message with "Not connected yet".
     const messages = {
       login_cancelled: "Meta login was cancelled.",
-      page_not_available: "Meta login completed, but The Beauty Vault Page was not returned. Check Page access and permissions.",
+      page_not_available: "Meta ne " + (params.get("page_count") || "koi") + " Pages return kiye, lekin The Beauty Vault nahi mila. Facebook par usi profile se login karein jiske paas Page ka Facebook access ho, phir dobara connect karein.",
+      page_search_limit: "Meta ki Page list abhi poori load nahi hui. Dobara connect karein; agar masla rahe to Page ID configure karna hoga.",
+      page_token_missing: "The Beauty Vault Page mil gaya, lekin Meta ne Page access token nahi diya. Meta Business settings mein Page access aur required permissions check karein.",
       connection_failed: "Meta returned to RAZA AI, but saving the Page connection failed. Check the Vercel runtime log for the callback error."
     };
     status.textContent = messages[reason] || "Facebook connection failed. Check the callback error in Vercel runtime logs.";
