@@ -1628,6 +1628,7 @@ async function updateWorkspaceTask(id,status) {
     const { error }=await window.razaSupabase.from("tasks").update({status}).eq("id",id).eq("user_id",user.id);
     if (error) throw error;
     document.getElementById("taskMessage").textContent="Task status update ho gaya.";
+    await loadWorkspaceTasks();
   } catch(error) { document.getElementById("taskMessage").textContent="Update nahi hua: "+error.message; await loadWorkspaceTasks(); }
 }
 
