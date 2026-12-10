@@ -161,7 +161,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
 </article>
       </section>
 
-      <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div><div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><button class="btn btn-secondary" onclick="loadWorkspaceTasks()">↻ Refresh</button></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
+      <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div><div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
 
       <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your business copilot</div><h1>AI Assistant</h1><p class="page-subtitle">Ask for help with planning, marketing, customer communication, or day-to-day business tasks.</p></div></div>
         <div class="form-layout"><article class="card form-card"><h2>What can I help with?</h2><p class="card-description">Share the goal and any important context. Review suggestions before acting on them.</p><div class="fields"><div class="field full"><label for="ask">Your task or question</label><textarea id="ask" placeholder="For example: suggest a 3-step launch plan for my new service..."></textarea></div></div><div class="form-actions"><button class="btn" onclick="askAI()">✳&nbsp; Ask assistant</button></div><p class="hint">AI responses can be inaccurate. Verify important facts and business decisions.</p></article>
@@ -1498,6 +1498,58 @@ async function loadFacebookConnectionStatus() {
 }
 
 
+const TASK_REMINDER_STORAGE_KEY = "raza_task_reminders_sent";
+
+function getSentTaskReminders() {
+  try { return JSON.parse(localStorage.getItem(TASK_REMINDER_STORAGE_KEY) || "[]"); }
+  catch (_) { return []; }
+}
+
+async function enableTaskNotifications() {
+  const status = document.getElementById("taskReminderStatus");
+  if (!("Notification" in window)) {
+    status.textContent = "Is browser mein notifications supported nahi hain.";
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    status.textContent = permission === "granted"
+      ? "Reminders enabled. Due tasks par browser notification milegi jab app open ho."
+      : "Notifications allow nahi huin. Browser site settings mein permission enable karein.";
+    if (permission === "granted") checkWorkspaceTaskReminders();
+  } catch (error) {
+    status.textContent = "Notification setup nahi ho saka: " + error.message;
+  }
+}
+
+async function checkWorkspaceTaskReminders() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) return;
+    const { data, error } = await window.razaSupabase.from("tasks")
+      .select("id,title,due_date,status").eq("user_id", user.id)
+      .in("status", ["pending", "in_progress"]).not("due_date", "is", null)
+      .lte("due_date", new Date().toISOString()).limit(50);
+    if (error) throw error;
+    const sent = getSentTaskReminders();
+    const sentSet = new Set(sent);
+    for (const task of (data || [])) {
+      const key = user.id + ":" + task.id;
+      if (sentSet.has(key)) continue;
+      const notification = new Notification("RAZA TECH AI — Task due", {
+        body: task.title + " is due. Open My Tasks to update its status.",
+        tag: "raza-task-" + task.id
+      });
+      notification.onclick = () => { window.focus(); openPage("tasks"); notification.close(); };
+      sentSet.add(key);
+    }
+    localStorage.setItem(TASK_REMINDER_STORAGE_KEY, JSON.stringify(Array.from(sentSet).slice(-300)));
+  } catch (error) {
+    console.warn("RAZA TECH AI reminder check failed:", error);
+  }
+}
+
 async function loadWorkspaceTasks() {
   const list = document.getElementById("workspaceTasksList");
   if (!list || !window.razaSupabase) return;
@@ -1508,7 +1560,7 @@ async function loadWorkspaceTasks() {
     const { data, error } = await window.razaSupabase.from("tasks").select("id,title,description,status,due_date,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     list.innerHTML = "";
-    if (!data || !data.length) { list.textContent = "Abhi koi task save nahi. Pehla task upar se add karein."; return; }
+    if (!data || !data.length) { list.textContent = "Abhi koi task save nahi. Pehla task upar se add karein."; return; }\n    checkWorkspaceTaskReminders();
     data.forEach(task => {
       const card = document.createElement("div");
       card.style.cssText = "padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:8px;";
@@ -1577,7 +1629,7 @@ async function deleteWorkspaceTask(id) {
   } catch(error) { document.getElementById("taskMessage").textContent="Delete nahi hua: "+error.message; }
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+document.addEventListener("DOMContentLoaded", async () => {\n  checkWorkspaceTaskReminders();\n  window.setInterval(checkWorkspaceTaskReminders, 60000);\n  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWorkspaceTaskReminders(); });
   const params = new URLSearchParams(window.location.search);
   const result = params.get("facebook");
   const reason = params.get("reason");
