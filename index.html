@@ -161,7 +161,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
 </article>
       </section>
 
-      <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div><div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
+      <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div><div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="taskStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0" aria-live="polite"></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
 
       <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your business copilot</div><h1>AI Assistant</h1><p class="page-subtitle">Ask for help with planning, marketing, customer communication, or day-to-day business tasks.</p></div></div>
         <div class="form-layout"><article class="card form-card"><h2>What can I help with?</h2><p class="card-description">Share the goal and any important context. Review suggestions before acting on them.</p><div class="fields"><div class="field full"><label for="ask">Your task or question</label><textarea id="ask" placeholder="For example: suggest a 3-step launch plan for my new service..."></textarea></div></div><div class="form-actions"><button class="btn" onclick="askAI()">✳&nbsp; Ask assistant</button></div><p class="hint">AI responses can be inaccurate. Verify important facts and business decisions.</p></article>
@@ -1560,9 +1560,22 @@ async function loadWorkspaceTasks() {
     const { data, error } = await window.razaSupabase.from("tasks").select("id,title,description,status,due_date,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     list.innerHTML = "";
-    if (!data || !data.length) { list.textContent = "Abhi koi task save nahi. Pehla task upar se add karein."; return; }
+    const tasks = data || [];
+    const counts = { pending: 0, in_progress: 0, completed: 0 };
+    tasks.forEach(task => { if (Object.prototype.hasOwnProperty.call(counts, task.status)) counts[task.status]++; });
+    const stats = document.getElementById("taskStats");
+    if (stats) {
+      stats.innerHTML = "";
+      [["pending","Pending"],["in_progress","In progress"],["completed","Completed"]].forEach(([key,label]) => {
+        const item = document.createElement("div"); item.className = "card"; item.style.padding = "12px";
+        const number = document.createElement("strong"); number.textContent = String(counts[key]);
+        const caption = document.createElement("small"); caption.textContent = label; caption.style.cssText = "display:block;color:var(--muted)";
+        item.append(number,caption); stats.append(item);
+      });
+    }
+    if (!tasks.length) { list.textContent = "Abhi koi task save nahi. Pehla task upar se add karein."; return; }
     checkWorkspaceTaskReminders();
-    data.forEach(task => {
+    tasks.forEach(task => {
       const card = document.createElement("div");
       card.style.cssText = "padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:8px;";
       const title = document.createElement("strong"); title.textContent = task.title;
