@@ -1,0 +1,18 @@
+{
+  "name": "RAZA TECH AI — Business Manager",
+  "short_name": "RAZA TECH AI",
+  "description": "Your business. Your AI. Your control.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#f5f7fb",
+  "icons": [
+    {
+      "src": "/assets/raza-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
