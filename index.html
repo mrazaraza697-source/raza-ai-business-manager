@@ -5,6 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/raza-icon.svg" type="image/svg+xml">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>RAZA TECH AI — Business Manager</title>
   <style>
     :root {
@@ -1522,5 +1526,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 </script>
 
+
+<script>
+// Installable desktop foundation. API requests are never cached.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js").catch(error => {
+      console.warn("RAZA TECH AI: offline support registration failed.", error);
+    });
+  });
+}
+</script>
 </body>
 </html>
