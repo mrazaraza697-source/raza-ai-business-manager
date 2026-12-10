@@ -1156,7 +1156,6 @@ async function generateDailyTaskReport() {
     const counts = { pending: 0, in_progress: 0, completed: 0 };
     const overdue = [];
     const dueToday = [];
-    const completedToday = [];
 
     tasks.forEach(task => {
       if (Object.prototype.hasOwnProperty.call(counts, task.status)) counts[task.status]++;
@@ -1164,9 +1163,6 @@ async function generateDailyTaskReport() {
         const due = new Date(task.due_date);
         if (due < now) overdue.push({ title: task.title, due: due.toLocaleString() });
         else if (due >= dayStart && due < tomorrow) dueToday.push({ title: task.title, due: due.toLocaleTimeString() });
-      }
-      if (task.status === "completed" && task.created_at && new Date(task.created_at) >= dayStart) {
-        completedToday.push(task.title);
       }
     });
 
@@ -1176,7 +1172,7 @@ async function generateDailyTaskReport() {
       status_counts: counts,
       overdue_tasks: overdue,
       tasks_due_today: dueToday,
-      completed_tasks_created_today: completedToday,
+      completion_timestamp_available: false,
       task_records_limit: 100
     };
 
@@ -1186,7 +1182,7 @@ async function generateDailyTaskReport() {
     }
 
     button.textContent = "AI report bana raha hai...";
-    const prompt = "Create a concise daily task activity report for the business owner using ONLY these task facts. Explain priorities and practical next steps. Do not invent revenue, sales, customers, or business performance. Do not treat task creation date as completion date. Mention that the report covers up to 100 most recently created task records.\n\nTASK FACTS:\n" + JSON.stringify(reportFacts, null, 2);
+    const prompt = "Create a concise daily task activity report for the business owner using ONLY these task facts. Explain priorities and practical next steps. Do not invent revenue, sales, customers, or business performance. The task records do not contain a completion timestamp, so do not claim which tasks were completed today. Mention that the report covers up to 100 most recently created task records.\n\nTASK FACTS:\n" + JSON.stringify(reportFacts, null, 2);
     const result = await callAI("reports", {
       business: localStorage.getItem("raza_workspace_name") || "RAZA TECHNOLOGIES AI",
       period: "Daily task activity — " + now.toLocaleDateString(),
