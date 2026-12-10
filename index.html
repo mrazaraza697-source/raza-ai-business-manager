@@ -84,6 +84,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
     <nav class="nav" aria-label="Main navigation">
       <button class="active" data-page="dashboard" onclick="showPage('dashboard', this)"><span class="nav-icon">⌂</span>Dashboard</button>
       <button data-page="assistant" onclick="showPage('assistant', this)"><span class="nav-icon">✳</span>AI Assistant</button>
+      <button data-page="tasks" onclick="showPage('tasks', this)"><span class="nav-icon">✓</span>My Tasks</button>
       <button data-page="content" onclick="showPage('content', this)"><span class="nav-icon">▤</span>Content studio</button>
       <button data-page="ads" onclick="showPage('ads', this)"><span class="nav-icon">◈</span>Ads generator</button>
       <button data-page="video" onclick="showPage('video', this)"><span class="nav-icon">▷</span>Video maker</button>
@@ -159,6 +160,8 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
   </div>
 </article>
       </section>
+
+      <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div><div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><button class="btn btn-secondary" onclick="loadWorkspaceTasks()">↻ Refresh</button></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
 
       <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your business copilot</div><h1>AI Assistant</h1><p class="page-subtitle">Ask for help with planning, marketing, customer communication, or day-to-day business tasks.</p></div></div>
         <div class="form-layout"><article class="card form-card"><h2>What can I help with?</h2><p class="card-description">Share the goal and any important context. Review suggestions before acting on them.</p><div class="fields"><div class="field full"><label for="ask">Your task or question</label><textarea id="ask" placeholder="For example: suggest a 3-step launch plan for my new service..."></textarea></div></div><div class="form-actions"><button class="btn" onclick="askAI()">✳&nbsp; Ask assistant</button></div><p class="hint">AI responses can be inaccurate. Verify important facts and business decisions.</p></article>
@@ -388,6 +391,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
 const pages = {
   dashboard:"Dashboard",
   assistant:"AI Assistant",
+  tasks:"My Tasks",
   content:"Content Studio",
   ads:"Advertisement Generator",
   video:"AI Video Maker",
@@ -405,6 +409,7 @@ function showPage(id, button) {
   document.getElementById("pageTitle").textContent = pages[id];
   document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
   if (button) button.classList.add("active");
+  if (id === "tasks") loadWorkspaceTasks();
 }
 
 
@@ -1302,6 +1307,7 @@ async function updateAuthUI() {
       } catch (e) {
         console.error("Saved creations loading error:", e);
       }
+      try { await loadWorkspaceTasks(); } catch (e) { console.error("Task loading error:", e); }
     } else {
       status.textContent = "Not signed in";
       signOutBtn.hidden = true;
@@ -1489,6 +1495,86 @@ async function loadFacebookConnectionStatus() {
   } catch (error) {
     status.textContent = error.message;
   }
+}
+
+
+async function loadWorkspaceTasks() {
+  const list = document.getElementById("workspaceTasksList");
+  if (!list || !window.razaSupabase) return;
+  list.textContent = "Cloud tasks load ho rahe hain...";
+  try {
+    const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+    if (authError || !user) { list.textContent = "Tasks dekhne ke liye pehle login karein."; return; }
+    const { data, error } = await window.razaSupabase.from("tasks").select("id,title,description,status,due_date,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
+    if (error) throw error;
+    list.innerHTML = "";
+    if (!data || !data.length) { list.textContent = "Abhi koi task save nahi. Pehla task upar se add karein."; return; }
+    data.forEach(task => {
+      const card = document.createElement("div");
+      card.style.cssText = "padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:8px;";
+      const title = document.createElement("strong"); title.textContent = task.title;
+      const description = document.createElement("p"); description.textContent = task.description || "No extra details"; description.style.cssText = "margin:0;color:var(--muted);font-size:12px;white-space:pre-wrap;";
+      const meta = document.createElement("small"); meta.style.color = "var(--muted)";
+      meta.textContent = task.due_date ? "Due: " + new Date(task.due_date).toLocaleString() : "No due date";
+      const controls = document.createElement("div"); controls.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;";
+      const status = document.createElement("select");
+      [["pending","Pending"],["in_progress","In progress"],["completed","Completed"]].forEach(([value,label]) => { const option=document.createElement("option"); option.value=value; option.textContent=label; status.append(option); });
+      status.value = ["pending","in_progress","completed"].includes(task.status) ? task.status : "pending";
+      status.setAttribute("aria-label","Task status");
+      status.addEventListener("change", () => updateWorkspaceTask(task.id, status.value));
+      const remove = document.createElement("button"); remove.type="button"; remove.className="btn btn-secondary"; remove.textContent="Delete";
+      remove.addEventListener("click", () => deleteWorkspaceTask(task.id));
+      controls.append(status,remove); card.append(title,description,meta,controls); list.append(card);
+    });
+  } catch (error) {
+    console.error("RAZA TECH AI task load error:", error);
+    list.textContent = "Tasks load nahi ho sake: " + error.message;
+  }
+}
+
+async function createWorkspaceTask() {
+  const titleInput=document.getElementById("taskTitle");
+  const descriptionInput=document.getElementById("taskDescription");
+  const dueInput=document.getElementById("taskDueDate");
+  const message=document.getElementById("taskMessage");
+  const button=document.getElementById("saveTaskButton");
+  const title=titleInput.value.trim();
+  if (!title) { message.textContent="Task title likhein."; titleInput.focus(); return; }
+  button.disabled=true; message.textContent="Task cloud mein save ho raha hai...";
+  try {
+    const { data: { user }, error: authError }=await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Pehle login karein.");
+    const payload={user_id:user.id,title,description:descriptionInput.value.trim() || null,status:"pending"};
+    if (dueInput.value) payload.due_date=new Date(dueInput.value).toISOString();
+    const { error }=await window.razaSupabase.from("tasks").insert(payload);
+    if (error) throw error;
+    titleInput.value=""; descriptionInput.value=""; dueInput.value="";
+    message.textContent="Task successfully cloud mein save ho gaya.";
+    await loadWorkspaceTasks();
+  } catch(error) { message.textContent="Save nahi hua: "+error.message; }
+  finally { button.disabled=false; }
+}
+
+async function updateWorkspaceTask(id,status) {
+  try {
+    const { data: { user }, error: authError }=await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Login required.");
+    const { error }=await window.razaSupabase.from("tasks").update({status}).eq("id",id).eq("user_id",user.id);
+    if (error) throw error;
+    document.getElementById("taskMessage").textContent="Task status update ho gaya.";
+  } catch(error) { document.getElementById("taskMessage").textContent="Update nahi hua: "+error.message; await loadWorkspaceTasks(); }
+}
+
+async function deleteWorkspaceTask(id) {
+  if (!confirm("Kya aap ye task delete karna chahte hain?")) return;
+  try {
+    const { data: { user }, error: authError }=await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Login required.");
+    const { error }=await window.razaSupabase.from("tasks").delete().eq("id",id).eq("user_id",user.id);
+    if (error) throw error;
+    document.getElementById("taskMessage").textContent="Task delete ho gaya.";
+    await loadWorkspaceTasks();
+  } catch(error) { document.getElementById("taskMessage").textContent="Delete nahi hua: "+error.message; }
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
