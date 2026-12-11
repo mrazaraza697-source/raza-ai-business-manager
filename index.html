@@ -1480,15 +1480,39 @@ async function signIn() {
 }
 
 async function signOut() {
-  const message = document.getElementById("authMessage");
+  const status = document.getElementById("authStatus");
+  const button = document.getElementById("signOutBtn");
+
+  if (!window.razaSupabase || !window.razaSupabase.auth) {
+    if (status) status.textContent = "Logout failed: Supabase connection not ready.";
+    return;
+  }
+
+  if (button) button.disabled = true;
+  if (status) status.textContent = "Logging out...";
 
   try {
-    const { error } = await window.razaSupabase.auth.signOut();
-    message.textContent = error ? error.message : "Logout successful.";
+    const { error } = await window.razaSupabase.auth.signOut({ scope: "global" });
+    if (error) throw error;
+
     await updateAuthUI();
+
+    // Confirm the session is actually cleared before reporting success.
+    const { data, error: userError } = await window.razaSupabase.auth.getUser();
+    if (userError) throw userError;
+
+    if (data.user) {
+      throw new Error("Session abhi bhi active hai. Please refresh karke dobara try karein.");
+    }
+
+    if (status) status.textContent = "Logged out successfully.";
+    const authCard = document.getElementById("authCard");
+    if (authCard) authCard.hidden = false;
   } catch (error) {
-    message.textContent = error.message || "Logout failed.";
+    if (status) status.textContent = "Logout failed: " + (error.message || "Unknown error");
     console.error("RAZA AI Logout Error:", error);
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
