@@ -98,7 +98,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
     <div class="sidebar-bottom"><div class="plan-card"><strong>Your AI workspace</strong><p>Generate ideas, organize business workflows, and keep everything in one place.</p></div><div class="account"><div class="account-avatar">RT</div><div><strong>RAZA TECHNOLOGIES</strong><span>Workspace owner</span></div></div></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Workspace <strong id="pageTitle">Dashboard</strong></div></div><div class="topbar-right"><span class="top-date">Your business, in one place</span><span class="status-pill"><span class="status-dot"></span>Workspace ready</span></div></header>
+    <header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Workspace <strong id="pageTitle">Dashboard</strong></div></div><div class="topbar-right"><span class="top-date">Your business, in one place</span><span class="status-pill"><span class="status-dot"></span>Workspace ready</span><button class="btn btn-secondary btn-small" id="signOutBtn" onclick="signOut()" hidden>Logout</button></div></header>
     <div class="content-wrap">
       <section class="page active" id="dashboard">
         <div class="page-heading"><div><div class="eyebrow">Overview</div><h1>Good to see you 👋</h1><p class="page-subtitle">A clear view of your creative work and AI-powered business tools.</p></div><button class="btn" onclick="openPage('assistant')">✳&nbsp; Ask your AI assistant</button></div>
@@ -125,7 +125,6 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
   <div class="form-actions">
     <button class="btn" onclick="signIn()">Login</button>
     <button class="btn btn-secondary" onclick="signUp()">Create account</button>
-    <button class="btn btn-secondary" id="signOutBtn" onclick="signOut()" hidden>Logout</button>
   </div>
 
   <div id="authMessage" role="status" aria-live="polite"></div>
