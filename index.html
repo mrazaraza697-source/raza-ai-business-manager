@@ -1516,6 +1516,17 @@ async function signOut() {
   }
 }
 
+// Make the header Logout control work even if inline handlers are unavailable.
+window.signOut = signOut;
+const logoutControl = document.getElementById("signOutBtn");
+if (logoutControl && !logoutControl.dataset.logoutBound) {
+  logoutControl.dataset.logoutBound = "true";
+  logoutControl.addEventListener("click", (event) => {
+    event.preventDefault();
+    signOut();
+  });
+}
+
 async function updateAuthUI() {
   const status = document.getElementById("authStatus");
   const signOutBtn = document.getElementById("signOutBtn");
