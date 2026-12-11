@@ -98,7 +98,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
     <div class="sidebar-bottom"><div class="plan-card"><strong>Your AI workspace</strong><p>Generate ideas, organize business workflows, and keep everything in one place.</p></div><div class="account"><div class="account-avatar">RT</div><div><strong>RAZA TECHNOLOGIES</strong><span>Workspace owner</span></div></div></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Workspace <strong id="pageTitle">Dashboard</strong></div></div><div class="topbar-right"><span class="top-date">Your business, in one place</span><span class="status-pill"><span class="status-dot"></span>Workspace ready</span><button class="btn btn-secondary btn-small" id="signOutBtn" onclick="signOut()" hidden>Logout</button></div></header>
+    <header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Workspace <strong id="pageTitle">Dashboard</strong></div></div><div class="topbar-right"><span class="top-date">Your business, in one place</span><span class="status-pill"><span class="status-dot"></span>Workspace ready</span><button type="button" class="btn btn-secondary btn-small" id="signOutBtn" onclick="window.signOut()" hidden>Logout</button><span id="logoutStatus" role="status" aria-live="polite" style="font-size:11px;color:#64748b"></span></div></header>
     <div class="content-wrap">
       <section class="page active" id="dashboard">
         <div class="page-heading"><div><div class="eyebrow">Overview</div><h1>Good to see you 👋</h1><p class="page-subtitle">A clear view of your creative work and AI-powered business tools.</p></div><button class="btn" onclick="openPage('assistant')">✳&nbsp; Ask your AI assistant</button></div>
@@ -1480,7 +1480,7 @@ async function signIn() {
 }
 
 async function signOut() {
-  const status = document.getElementById("authStatus");
+  const status = document.getElementById("logoutStatus");
   const button = document.getElementById("signOutBtn");
 
   if (!window.razaSupabase || !window.razaSupabase.auth) {
@@ -1492,7 +1492,7 @@ async function signOut() {
   if (status) status.textContent = "Logging out...";
 
   try {
-    const { error } = await window.razaSupabase.auth.signOut({ scope: "global" });
+    const { error } = await window.razaSupabase.auth.signOut({ scope: "local" });
     if (error) throw error;
 
     await updateAuthUI();
