@@ -1482,8 +1482,9 @@ async function signIn() {
 async function signOut() {
   const status = document.getElementById("logoutStatus");
   const button = document.getElementById("signOutBtn");
+  const supabase = window.razaSupabase;
 
-  if (!window.razaSupabase || !window.razaSupabase.auth) {
+  if (!supabase || !supabase.auth) {
     if (status) status.textContent = "Logout failed: Supabase connection not ready.";
     return;
   }
@@ -1492,22 +1493,18 @@ async function signOut() {
   if (status) status.textContent = "Logging out...";
 
   try {
-    const { error } = await window.razaSupabase.auth.signOut({ scope: "local" });
-    if (error) throw error;
+    const { error } = await supabase.auth.signOut({ scope: "local" });
 
-    await updateAuthUI();
-
-    // Confirm the session is actually cleared before reporting success.
-    const { data, error: userError } = await window.razaSupabase.auth.getUser();
-    if (userError) throw userError;
-
-    if (data.user) {
-      throw new Error("Session abhi bhi active hai. Please refresh karke dobara try karein.");
+    // Supabase may report a missing session when the browser is already logged out.
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (sessionData.session) {
+      if (error) throw error;
+      throw new Error("Session abhi bhi active hai. Please dobara try karein.");
     }
 
+    await updateAuthUI();
     if (status) status.textContent = "Logged out successfully.";
-    const authCard = document.getElementById("authCard");
-    if (authCard) authCard.hidden = false;
   } catch (error) {
     if (status) status.textContent = "Logout failed: " + (error.message || "Unknown error");
     console.error("RAZA AI Logout Error:", error);
@@ -1533,11 +1530,13 @@ async function updateAuthUI() {
   const authCard = document.getElementById("authCard");
 
   try {
-    const { data, error } = await window.razaSupabase.auth.getUser();
+    // getSession() safely returns session: null when the user is already logged out.
+    const { data, error } = await window.razaSupabase.auth.getSession();
     if (error) throw error;
 
-    if (data.user) {
-      status.textContent = "Signed in: " + data.user.email;
+    const session = data.session;
+    if (session) {
+      status.textContent = "Signed in: " + (session.user.email || "");
       signOutBtn.hidden = false;
       authCard.hidden = true;
 
