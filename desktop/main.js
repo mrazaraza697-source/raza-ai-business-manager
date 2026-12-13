@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
@@ -97,7 +97,83 @@ function registerSafeHandlers() {
   });
 }
 
-function createWindow() {
+
+const workspaceFile = () => path.join(app.getPath("userData"), "workspace-data.json");
+async function readWorkspace() {
+  try {
+    const data = JSON.parse(await readFile(workspaceFile(), "utf8"));
+    return { notes: Array.isArray(data.notes) ? data.notes : [], reminders: Array.isArray(data.reminders) ? data.reminders : [] };
+  } catch { return { notes: [], reminders: [] }; }
+}
+async function writeWorkspace(data) {
+  const dir = app.getPath("userData");
+  await mkdir(dir, { recursive: true });
+  await writeFile(workspaceFile(), JSON.stringify(data, null, 2), "utf8");
+}
+function cleanText(value, max) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+async function registerWorkspaceHandlers() {
+  ipcMain.handle("raza:workspace-load", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    return readWorkspace();
+  });
+  ipcMain.handle("raza:note-save", async (event, title, body) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    title = cleanText(title, 120); body = cleanText(body, 5000);
+    if (!title || !body) throw new Error("Note ka title aur detail dono likhein.");
+    const data = await readWorkspace();
+    data.notes.unshift({ id: crypto.randomUUID(), title, body, createdAt: new Date().toISOString() });
+    data.notes = data.notes.slice(0, 300);
+    await writeWorkspace(data);
+    return data.notes;
+  });
+  ipcMain.handle("raza:note-delete", async (event, id) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    const data = await readWorkspace();
+    data.notes = data.notes.filter(note => note.id !== id);
+    await writeWorkspace(data);
+    return data.notes;
+  });
+  ipcMain.handle("raza:reminder-add", async (event, title, dueAt) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    title = cleanText(title, 160);
+    const due = new Date(dueAt);
+    if (!title || !Number.isFinite(due.getTime()) || due.getTime() <= Date.now()) throw new Error("Reminder ka title aur future date/time enter karein.");
+    const data = await readWorkspace();
+    data.reminders.unshift({ id: crypto.randomUUID(), title, dueAt: due.toISOString(), done: false, notified: false, createdAt: new Date().toISOString() });
+    data.reminders = data.reminders.slice(0, 300);
+    await writeWorkspace(data);
+    return data.reminders;
+  });
+  ipcMain.handle("raza:reminder-update", async (event, id, done) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    const data = await readWorkspace();
+    const reminder = data.reminders.find(item => item.id === id);
+    if (reminder) reminder.done = Boolean(done);
+    await writeWorkspace(data);
+    return data.reminders;
+  });
+  ipcMain.handle("raza:reminder-delete", async (event, id) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    const data = await readWorkspace();
+    data.reminders = data.reminders.filter(item => item.id !== id);
+    await writeWorkspace(data);
+    return data.reminders;
+  });
+}
+async function checkDueReminders() {
+  const data = await readWorkspace();
+  let changed = false;
+  for (const reminder of data.reminders) {
+    if (!reminder.done && !reminder.notified && new Date(reminder.dueAt).getTime() <= Date.now()) {
+      reminder.notified = true; changed = true;
+      if (Notification.isSupported()) new Notification({ title: "RAZA TECH AI Reminder", body: reminder.title }).show();
+    }
+  }
+  if (changed) await writeWorkspace(data);
+}
+\nfunction createWindow() {
   mainWindow = new BrowserWindow({
     width: 1100, height: 800, minWidth: 800, minHeight: 600,
     title: "RAZA TECH AI — Desktop",
@@ -105,5 +181,5 @@ function createWindow() {
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
 }
-app.whenReady().then(() => { registerSafeHandlers(); createWindow(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
+app.whenReady().then(async () => { registerSafeHandlers(); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); createWindow(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
 app.on("window-all-closed", () => { authSession = null; if (process.platform !== "darwin") app.quit(); });
