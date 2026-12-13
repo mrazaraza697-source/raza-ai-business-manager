@@ -9,7 +9,7 @@ This is an isolated Electron prototype. It does not change the existing web dash
 - Hidden folders and common dependency/build folders are skipped.
 - No move, rename, edit, upload, or delete capability is exposed.
 
-## Run on Windows
+## Notes & Reminders (v0.2)\n- Notes and reminders are stored locally in Electron's app user-data folder on this Windows PC.\n- Notes can be saved and deleted; reminders can be completed or deleted.\n- Due reminders use Windows desktop notifications while the app is running.\n- No cloud sync is enabled for notes or reminders in this version.\n\n## Run on Windows
 1. Install Node.js LTS.
 2. Open a terminal in the repository's `desktop` folder.
 3. Run `npm install`.
