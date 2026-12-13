@@ -19,3 +19,67 @@ $("send").addEventListener("click",sendMessage);$("message").addEventListener("k
 $("choose").addEventListener("click",async()=>{try{const folder=await window.razaDesktop.chooseFolder();if(!folder)return;selectedFolder=folder;$("folder").textContent=folder;$("status").textContent="Folder selected. Enter a name to search.";$("results").replaceChildren();}catch(error){$("status").textContent=error.message;}});
 async function runSearch(){if(!selectedFolder){$("status").textContent="Please choose a folder first.";return;}const query=$("query").value.trim();if(!query){$("status").textContent="Enter a file or folder name.";return;}$("search").disabled=true;$("status").textContent="Searching...";$("results").replaceChildren();try{const results=await window.razaDesktop.searchFiles(selectedFolder,query);for(const item of results){const li=document.createElement("li"),title=document.createElement("strong"),loc=document.createElement("span");title.textContent=item.type+": "+item.name;loc.textContent=item.path;li.append(title,loc);$("results").append(li);} $("status").textContent=results.length?results.length+" result(s) found.":"No matching names found.";}catch(error){$("status").textContent=error.message;}finally{$("search").disabled=false;}}
 $("search").addEventListener("click",runSearch);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")runSearch();});
+
+
+function makeEntry(title, detail, actions = []) {
+  const box = document.createElement("div"); box.className = "entry";
+  const heading = document.createElement("strong"); heading.textContent = title; box.append(heading);
+  if (detail) { const p = document.createElement("p"); p.textContent = detail; box.append(p); }
+  for (const action of actions) box.append(action);
+  return box;
+}
+function actionButton(label, handler, danger = false) {
+  const button = document.createElement("button"); button.textContent = label;
+  if (danger) button.className = "danger";
+  button.addEventListener("click", handler); return button;
+}
+function showNotes(notes) {
+  $("notesList").replaceChildren();
+  if (!notes.length) { $("notesList").textContent = "Abhi koi note save nahi hai."; return; }
+  for (const note of notes) {
+    const date = new Date(note.createdAt).toLocaleString();
+    const entry = makeEntry(note.title, note.body);
+    const small = document.createElement("small"); small.textContent = "Saved: " + date; entry.append(small);
+    entry.append(actionButton("Delete", async () => {
+      if (!confirm("Is note ko delete karna hai?")) return;
+      showNotes(await window.razaDesktop.deleteNote(note.id));
+    }, true));
+    $("notesList").append(entry);
+  }
+}
+function showReminders(reminders) {
+  $("remindersList").replaceChildren();
+  if (!reminders.length) { $("remindersList").textContent = "Abhi koi reminder nahi hai."; return; }
+  for (const reminder of reminders) {
+    const due = new Date(reminder.dueAt).toLocaleString();
+    const state = reminder.done ? "Completed" : (reminder.notified ? "Notification sent" : "Pending");
+    const entry = makeEntry(reminder.title, "Due: " + due + " · " + state);
+    if (!reminder.done) entry.append(actionButton("Mark done", async () => showReminders(await window.razaDesktop.updateReminder(reminder.id, true))));
+    entry.append(actionButton("Delete", async () => {
+      if (!confirm("Is reminder ko delete karna hai?")) return;
+      showReminders(await window.razaDesktop.deleteReminder(reminder.id));
+    }, true));
+    $("remindersList").append(entry);
+  }
+}
+async function loadWorkspace() {
+  try { const data = await window.razaDesktop.loadWorkspace(); showNotes(data.notes); showReminders(data.reminders); }
+  catch (error) { $("noteStatus").textContent = error.message || "Workspace load nahi hua."; }
+}
+$("saveNote").addEventListener("click", async () => {
+  $("saveNote").disabled = true; $("noteStatus").textContent = "Saving...";
+  try {
+    const notes = await window.razaDesktop.saveNote($("noteTitle").value, $("noteBody").value);
+    $("noteTitle").value = ""; $("noteBody").value = ""; showNotes(notes); $("noteStatus").textContent = "Note save ho gaya.";
+  } catch (error) { $("noteStatus").textContent = error.message || "Note save nahi hua."; }
+  finally { $("saveNote").disabled = false; }
+});
+$("addReminder").addEventListener("click", async () => {
+  $("addReminder").disabled = true; $("reminderStatus").textContent = "Setting reminder...";
+  try {
+    const reminders = await window.razaDesktop.addReminder($("reminderTitle").value, $("reminderDue").value);
+    $("reminderTitle").value = ""; $("reminderDue").value = ""; showReminders(reminders); $("reminderStatus").textContent = "Reminder set ho gaya.";
+  } catch (error) { $("reminderStatus").textContent = error.message || "Reminder set nahi hua."; }
+  finally { $("addReminder").disabled = false; }
+});
+loadWorkspace();
