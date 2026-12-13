@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>RAZA TECH AI — Desktop</title>
+  <style>
+    :root{font-family:Segoe UI,Arial,sans-serif;color:#17233c;background:#f5f7fb}
+    *{box-sizing:border-box}body{margin:0;padding:32px}
+    .top{display:flex;align-items:center;gap:14px;margin-bottom:26px}
+    .mark{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#5557dc;color:white;font-weight:800}
+    h1{font-size:21px;margin:0}.sub{color:#748099;font-size:13px;margin-top:4px}
+    .card{max-width:900px;background:white;border:1px solid #e8ecf3;border-radius:16px;padding:22px;box-shadow:0 12px 32px #2030560f}
+    h2{font-size:16px;margin:0 0 8px}.hint{font-size:13px;color:#748099;margin:0 0 18px}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    input{flex:1;min-width:220px;padding:12px;border:1px solid #dfe4ee;border-radius:9px;font-size:14px}
+    button{border:0;border-radius:9px;padding:12px 16px;background:#5557dc;color:white;font-weight:650}
+    button.secondary{background:#eef0ff;color:#4546c7}
+    #folder{margin:14px 0;color:#59647b;font-size:13px;overflow-wrap:anywhere}
+    #status{margin:14px 0;font-size:13px;color:#59647b}
+    ul{padding:0;list-style:none;margin:0}li{padding:12px 4px;border-top:1px solid #edf0f5;font-size:13px}
+    li strong{display:block;margin-bottom:4px}li span{color:#748099;overflow-wrap:anywhere}
+    .safe{margin-top:18px;padding:12px;border-radius:9px;background:#effaf5;color:#167451;font-size:12px}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="mark">R</div>
+    <div><h1>RAZA TECH AI</h1><div class="sub">Windows Desktop Prototype · Safe Mode</div></div>
+  </header>
+  <main class="card">
+    <h2>File & Folder Search</h2>
+    <p class="hint">Choose one folder, then search file and folder names. This prototype is read-only.</p>
+    <div class="row">
+      <button id="choose" class="secondary">Choose folder</button>
+      <input id="query" type="search" placeholder="Enter a file or folder name..." autocomplete="off">
+      <button id="search">Search</button>
+    </div>
+    <div id="folder">No folder selected.</div>
+    <div id="status" role="status">Ready.</div>
+    <ul id="results"></ul>
+    <div class="safe">Safety: no file moves, edits, uploads, or deletions are enabled in this first prototype.</div>
+  </main>
+  <script src="./renderer.js"></script>
+</body>
+</html>
