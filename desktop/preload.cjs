@@ -5,5 +5,11 @@ contextBridge.exposeInMainWorld("razaDesktop", {
   searchFiles: (folder, query) => ipcRenderer.invoke("raza:search-files", folder, query),
   login: (email, password) => ipcRenderer.invoke("raza:auth-login", email, password),
   logout: () => ipcRenderer.invoke("raza:auth-logout"),
-  askAI: (message) => ipcRenderer.invoke("raza:ai-chat", message)
+  askAI: (message) => ipcRenderer.invoke("raza:ai-chat", message),
+  loadWorkspace: () => ipcRenderer.invoke("raza:workspace-load"),
+  saveNote: (title, body) => ipcRenderer.invoke("raza:note-save", title, body),
+  deleteNote: (id) => ipcRenderer.invoke("raza:note-delete", id),
+  addReminder: (title, dueAt) => ipcRenderer.invoke("raza:reminder-add", title, dueAt),
+  updateReminder: (id, done) => ipcRenderer.invoke("raza:reminder-update", id, done),
+  deleteReminder: (id) => ipcRenderer.invoke("raza:reminder-delete", id)
 });
