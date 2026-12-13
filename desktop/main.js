@@ -173,7 +173,8 @@ async function checkDueReminders() {
   }
   if (changed) await writeWorkspace(data);
 }
-\nfunction createWindow() {
+
+function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1100, height: 800, minWidth: 800, minHeight: 600,
     title: "RAZA TECH AI — Desktop",
