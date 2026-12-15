@@ -303,7 +303,14 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
           </div>
           <p class="hint">Connecting does not publish anything. Publishing will be a separate owner-approved action after Meta permissions and app review requirements are satisfied.</p>
         </article>
-        <div class="notice"><strong>Planning only:</strong> Publishing and live analytics require authorized social platform integrations.</div>
+        <article class="card" style="margin:0 0 17px;">
+          <div class="output-top"><div><h2>Automatic Facebook posts</h2><p class="card-description">RAZA will write and publish three text posts each week: Tuesday, Thursday and Saturday at 7:00 PM Pakistan time. You can pause anytime.</p></div><span class="output-status" id="autoPostStatus">Checking...</span></div>
+          <div class="field"><label for="autoPostContext">Business facts and posting rules</label><textarea id="autoPostContext" style="min-height:130px">The Beauty Vault is a Pakistan-based hair care store. Products include herbal shampoo, herbal hair oil, hair serum, and a hair care set. Write useful hair-care tips and gentle product introductions. Do not invent prices, discounts, ingredients, certifications, stock, or guaranteed results. Avoid medical claims. Website: https://www.thebeautyvault.store</textarea></div>
+          <div class="form-actions"><button class="btn" id="autoPostToggle" onclick="saveAutoPostSettings(true)">Start automatic publishing</button><button class="btn btn-secondary" id="autoPostPause" onclick="saveAutoPostSettings(false)" hidden>Pause automatic posts</button></div>
+          <p class="hint">Posts publish automatically to the connected Facebook Page. Captions are in Roman Urdu with simple English. Posts are text-only and include your website link. No post-by-post approval will be requested.</p>
+          <div id="autoPostHistory" class="hint" aria-live="polite"></div>
+        </article>
+
         <div class="form-layout"><article class="card form-card"><h2>Social media plan</h2><p class="card-description">Share your goals and cadence to get a tailored strategy and weekly content calendar.</p><div class="fields">
           <div class="field"><label for="socialBusiness">Business name</label><input id="socialBusiness" placeholder="Your business"></div><div class="field"><label for="socialPlatforms">Platforms</label><input id="socialPlatforms" placeholder="Instagram, LinkedIn..."></div>
           <div class="field"><label for="socialObjective">Primary objective</label><input id="socialObjective" placeholder="Awareness, leads, engagement..."></div><div class="field"><label for="socialAudience">Target audience</label><input id="socialAudience" placeholder="Who do you serve?"></div>
@@ -2004,5 +2011,73 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   });
 }
 </script>
+<script>
+const AUTO_POST_DEFAULT_CONTEXT = document.getElementById("autoPostContext")?.value || "";
+async function autoPostApi(action, method = "GET", body = null) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle RAZA AI mein login karein.");
+  const response = await fetch("/api/router.js?handler=social-autopost&action=" + action, {
+    method, headers: { "Authorization": "Bearer " + session.access_token, ...(body ? {"Content-Type":"application/json"} : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Automatic posting request failed.");
+  return data;
+}
+async function loadAutoPostStatus() {
+  const status = document.getElementById("autoPostStatus");
+  if (!status || !window.razaSupabase) return;
+  try {
+    const data = await autoPostApi("status");
+    const start = document.getElementById("autoPostToggle");
+    const pause = document.getElementById("autoPostPause");
+    if (data.enabled) {
+      status.textContent = "Automatic publishing is ON";
+      status.style.color = "#178568";
+      if(start) start.hidden = true;
+      if(pause) pause.hidden = false;
+      const context = document.getElementById("autoPostContext");
+      if(context && data.settings?.businessContext) context.value = data.settings.businessContext;
+    } else {
+      status.textContent = data.configured ? "Paused" : "Not started";
+      status.style.color = "";
+      if(start) { start.hidden = false; start.textContent = data.configured ? "Resume automatic publishing" : "Start automatic publishing"; }
+      if(pause) pause.hidden = true;
+    }
+    const history = document.getElementById("autoPostHistory");
+    if(history) {
+      const recent = (data.posts || []).slice(0,3);
+      history.textContent = recent.length
+        ? "Recent posts: " + recent.map(post => post.status === "published" ? "Published " + new Date(post.published_at).toLocaleDateString() : post.status === "failed" ? "Failed: " + post.error : "In progress").join(" · ")
+        : "";
+    }
+  } catch(error) {
+    status.textContent = error.message;
+    status.style.color = "#b45309";
+  }
+}
+async function saveAutoPostSettings(enabled) {
+  const status = document.getElementById("autoPostStatus");
+  const start = document.getElementById("autoPostToggle");
+  const pause = document.getElementById("autoPostPause");
+  if(start) start.disabled = true;
+  if(pause) pause.disabled = true;
+  try {
+    const businessContext = document.getElementById("autoPostContext")?.value.trim() || AUTO_POST_DEFAULT_CONTEXT;
+    const result = await autoPostApi("settings", "POST", { enabled, businessContext });
+    status.textContent = enabled ? "Automatic publishing started. Next posts: Tue/Thu/Sat, 7:00 PM Pakistan time." : "Automatic posts paused.";
+    status.style.color = enabled ? "#178568" : "";
+    await loadAutoPostStatus();
+  } catch(error) {
+    status.textContent = error.message;
+    status.style.color = "#b45309";
+  } finally {
+    if(start) start.disabled = false;
+    if(pause) pause.disabled = false;
+  }
+}
+document.addEventListener("DOMContentLoaded", loadAutoPostStatus);
+</script>
+
 </body>
 </html>

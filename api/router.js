@@ -15,6 +15,7 @@ import reports from "../lib/handlers/reports.js";
 import scheduler from "../lib/handlers/scheduler.js";
 import seo from "../lib/handlers/seo.js";
 import socialMedia from "../lib/handlers/social-media.js";
+import socialAutopost from "../lib/handlers/social-autopost.js";
 import strategy from "../lib/handlers/strategy.js";
 import tasks from "../lib/handlers/tasks.js";
 import video from "../lib/handlers/video.js";
@@ -46,7 +47,7 @@ const handlers = {
   "customer-support": customerSupport, database, email,
   "facebook-oauth": facebookOAuth, health, integrations,
   notifications, products, reports, scheduler, seo,
-  "social-media": socialMedia, strategy, tasks, video, whatsapp,
+  "social-media": socialMedia, "social-autopost": socialAutopost, strategy, tasks, video, whatsapp,
   "whatsapp-webhook": whatsappWebhook
 };
 
@@ -102,6 +103,8 @@ export default async function handler(req, res) {
       return await selectedHandler(req, res);
     }
     if (name === "health" || name === "whatsapp-webhook") return await selectedHandler(req, res);
+    // Vercel Cron job authenticates itself with CRON_SECRET inside the handler.
+    if (name === "social-autopost" && String(req.query.action || "") === "cron" && req.method === "GET") return await selectedHandler(req, res);
     const user = await verifyUser(req);
     if (!user || !user.id) return res.status(401).json({ error: "Unauthorized. Please login again." });
     if (!rateLimitUser(user.id)) {
