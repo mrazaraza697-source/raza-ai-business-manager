@@ -7,6 +7,7 @@ import customerSupport from "../lib/handlers/customer-support.js";
 import database from "../lib/handlers/database.js";
 import email from "../lib/handlers/email.js";
 import facebookOAuth from "../lib/handlers/facebook-oauth.js";
+import facebookAutoReply from "../lib/handlers/facebook-auto-reply.js";
 import health from "../lib/handlers/health.js";
 import integrations from "../lib/handlers/integrations.js";
 import notifications from "../lib/handlers/notifications.js";
@@ -102,7 +103,7 @@ export default async function handler(req, res) {
     if (name === "facebook-oauth" && String(req.query.action || "") === "callback" && req.method === "GET") {
       return await selectedHandler(req, res);
     }
-    if (name === "health" || name === "whatsapp-webhook") return await selectedHandler(req, res);
+    if (name === "health" || name === "whatsapp-webhook" || name === "facebook-webhook") return await selectedHandler(req, res);
     // Vercel Cron job authenticates itself with CRON_SECRET inside the handler.
     if (name === "social-autopost" && String(req.query.action || "") === "cron" && req.method === "GET") return await selectedHandler(req, res);
     const user = await verifyUser(req);
