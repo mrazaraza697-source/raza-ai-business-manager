@@ -46,7 +46,7 @@ function rateLimitUser(userId) {
 const handlers = {
   advertisement, analytics, assistant, automation, content,
   "customer-support": customerSupport, database, email,
-  "facebook-oauth": facebookOAuth, health, integrations,
+  "facebook-oauth": facebookOAuth, "facebook-auto-reply": facebookAutoReply, health, integrations,
   notifications, products, reports, scheduler, seo,
   "social-media": socialMedia, "social-autopost": socialAutopost, strategy, tasks, video, whatsapp,
   "whatsapp-webhook": whatsappWebhook
@@ -103,7 +103,7 @@ export default async function handler(req, res) {
     if (name === "facebook-oauth" && String(req.query.action || "") === "callback" && req.method === "GET") {
       return await selectedHandler(req, res);
     }
-    if (name === "health" || name === "whatsapp-webhook" || name === "facebook-webhook") return await selectedHandler(req, res);
+    if (name === "health" || name === "whatsapp-webhook") return await selectedHandler(req, res);
     // Vercel Cron job authenticates itself with CRON_SECRET inside the handler.
     if (name === "social-autopost" && String(req.query.action || "") === "cron" && req.method === "GET") return await selectedHandler(req, res);
     const user = await verifyUser(req);

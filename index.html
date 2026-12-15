@@ -311,6 +311,14 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
           <div id="autoPostHistory" class="hint" aria-live="polite"></div>
         </article>
 
+        <article class="card" style="margin:0 0 17px;">
+          <div class="output-top"><div><h2>Automatic Facebook replies</h2><p class="card-description">RAZA can reply to new customer messages and Page comments automatically. Replies stay inside Meta's messaging rules; messages are answered only during the 24-hour reply window.</p></div><span class="output-status" id="facebookAutoReplyStatus">Checking...</span></div>
+          <div class="field"><label for="facebookAutoReplyContext">Business facts and reply rules</label><textarea id="facebookAutoReplyContext" style="min-height:120px">The Beauty Vault sells hair-care products in Pakistan, including shampoo, hair oil, hair serum and a hair-care set. Website: https://www.thebeautyvault.store. Never invent prices, stock, delivery, ingredients, health results, refunds or order status. Ask a team member to handle order, payment, complaint, refund, price or health questions.</textarea></div>
+          <div class="form-actions"><button class="btn" id="facebookAutoReplyStart" onclick="saveFacebookAutoReply(true)">Start automatic replies</button><button class="btn btn-secondary" id="facebookAutoReplyPause" onclick="saveFacebookAutoReply(false)" hidden>Pause automatic replies</button></div>
+          <p class="hint">Phone numbers and email addresses are removed before customer text is sent to the AI reply service. Replies are logged so you can see when a team member should follow up.</p>
+          <details class="hint"><summary>One-time Meta webhook setup</summary><p>Callback URL: <code>https://raza-ai-business-manager.vercel.app/api/facebook-webhook</code></p><p>In Meta Developers → Webhooks, add the Page object, use the callback URL and verification token I provide, then subscribe to <code>feed</code> and <code>messages</code>.</p><p>Login for Business must grant <code>pages_messaging</code> and <code>pages_manage_engagement</code>. Meta App Review may be required before this works for people outside the app's developer/test roles.</p></details>
+          <div id="facebookAutoReplyHistory" class="hint" aria-live="polite"></div>
+        </article>
         <div class="form-layout"><article class="card form-card"><h2>Social media plan</h2><p class="card-description">Share your goals and cadence to get a tailored strategy and weekly content calendar.</p><div class="fields">
           <div class="field"><label for="socialBusiness">Business name</label><input id="socialBusiness" placeholder="Your business"></div><div class="field"><label for="socialPlatforms">Platforms</label><input id="socialPlatforms" placeholder="Instagram, LinkedIn..."></div>
           <div class="field"><label for="socialObjective">Primary objective</label><input id="socialObjective" placeholder="Awareness, leads, engagement..."></div><div class="field"><label for="socialAudience">Target audience</label><input id="socialAudience" placeholder="Who do you serve?"></div>
@@ -1973,7 +1981,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // immediately overwrote this message with "Not connected yet".
     const messages = {
       login_cancelled: "Meta login was cancelled.",
-      permissions_missing: "Meta ne Page list ki permission nahi di. Meta App Dashboard mein pages_show_list permission aur Login for Business configuration check karein. Missing: " + (params.get("missing") || "pages_show_list"),
+      permissions_missing: "Meta ne RAZA ko zaroori Facebook permissions nahi di. Login for Business configuration check karein. Missing: " + (params.get("missing") || "Facebook permission"),
       page_not_available: "Meta ne " + (params.get("page_count") || "koi") + " Pages return kiye, lekin The Beauty Vault nahi mila. Facebook par usi profile se login karein jiske paas Page ka Facebook access ho, phir dobara connect karein.",
       page_search_limit: "Meta ki Page list abhi poori load nahi hui. Dobara connect karein; agar masla rahe to Page ID configure karna hoga.",
       page_token_missing: "The Beauty Vault Page mil gaya, lekin Meta ne Page access token nahi diya. Meta Business settings mein Page access aur required permissions check karein.",
@@ -2077,6 +2085,63 @@ async function saveAutoPostSettings(enabled) {
   }
 }
 document.addEventListener("DOMContentLoaded", loadAutoPostStatus);
+</script>
+
+<script>
+const FACEBOOK_AUTO_REPLY_DEFAULT = document.getElementById("facebookAutoReplyContext")?.value || "";
+async function facebookAutoReplyApi(action, method = "GET", body = null) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle RAZA AI mein login karein.");
+  const response = await fetch("/api/router.js?handler=facebook-auto-reply&action=" + action, {
+    method, headers: { "Authorization": "Bearer " + session.access_token, ...(body ? {"Content-Type":"application/json"} : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Auto-reply request failed.");
+  return data;
+}
+async function loadFacebookAutoReplyStatus() {
+  const status = document.getElementById("facebookAutoReplyStatus");
+  if (!status || !window.razaSupabase) return;
+  try {
+    const data = await facebookAutoReplyApi("status");
+    const start = document.getElementById("facebookAutoReplyStart");
+    const pause = document.getElementById("facebookAutoReplyPause");
+    if (data.enabled) {
+      status.textContent = "Automatic replies are ON"; status.style.color = "#178568";
+      if(start) start.hidden = true; if(pause) pause.hidden = false;
+      const context = document.getElementById("facebookAutoReplyContext");
+      if(context && data.businessContext) context.value = data.businessContext;
+    } else {
+      status.textContent = data.configured ? "Paused" : "Not started"; status.style.color = "";
+      if(start) { start.hidden = false; start.textContent = data.configured ? "Resume automatic replies" : "Start automatic replies"; }
+      if(pause) pause.hidden = true;
+    }
+    const history = document.getElementById("facebookAutoReplyHistory");
+    if(history) {
+      const events = data.events || [];
+      history.textContent = events.length ? "Recent activity: " + events.slice(0,4).map(e =>
+        (e.event_type === "message" ? "Message" : "Comment") + ": " +
+        (e.status === "replied" ? (e.needs_human ? "replied — team follow-up needed" : "replied") : e.status === "failed" ? "needs follow-up — " + (e.error || "reply failed") : "processing")
+      ).join(" · ") : "";
+    }
+  } catch(error) { status.textContent = error.message; status.style.color = "#b45309"; }
+}
+async function saveFacebookAutoReply(enabled) {
+  const status = document.getElementById("facebookAutoReplyStatus");
+  const start = document.getElementById("facebookAutoReplyStart");
+  const pause = document.getElementById("facebookAutoReplyPause");
+  if(start) start.disabled = true; if(pause) pause.disabled = true;
+  try {
+    const businessContext = document.getElementById("facebookAutoReplyContext")?.value.trim() || FACEBOOK_AUTO_REPLY_DEFAULT;
+    const data = await facebookAutoReplyApi("settings", "POST", { enabled, businessContext });
+    status.textContent = enabled ? "Automatic replies are ON" : "Automatic replies paused";
+    status.style.color = enabled ? "#178568" : "";
+    await loadFacebookAutoReplyStatus();
+  } catch(error) { status.textContent = error.message; status.style.color = "#b45309"; }
+  finally { if(start) start.disabled = false; if(pause) pause.disabled = false; }
+}
+document.addEventListener("DOMContentLoaded", loadFacebookAutoReplyStatus);
 </script>
 
 </body>
