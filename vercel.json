@@ -4,10 +4,6 @@
     {
       "path": "/api/router.js?handler=social-autopost&action=cron",
       "schedule": "0 14 * * 2,4,6"
-    },
-    {
-      "path": "/api/router.js?handler=agent&action=cron",
-      "schedule": "*/5 * * * *"
     }
   ]
 }
