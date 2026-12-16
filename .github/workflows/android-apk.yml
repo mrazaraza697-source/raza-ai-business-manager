@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - android-apk
       - android-native-reminders
     paths:
       - 'capacitor.config.json'
