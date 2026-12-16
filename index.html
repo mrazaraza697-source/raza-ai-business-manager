@@ -1783,7 +1783,11 @@ async function syncNativeTaskReminders(tasks) {
   if (!plugin) return;
   try {
     const permission = await plugin.checkPermissions();
-    if (permission.display !== "granted") return;
+    const status = document.getElementById("taskReminderStatus");
+    if (permission.display !== "granted") {
+      if (status) status.textContent = "Android notifications off hain. Background reminders ke liye Enable reminders dabayein.";
+      return;
+    }
     const pending = await plugin.getPending();
     const oldTaskReminders = (pending.notifications || []).filter(item => item.extra?.source === "raza-task");
     if (oldTaskReminders.length) {
@@ -1800,6 +1804,9 @@ async function syncNativeTaskReminders(tasks) {
         extra: { source: "raza-task", taskId: String(task.id) }
       }));
     if (notifications.length) await plugin.schedule({ notifications });
+    if (status) status.textContent = notifications.length
+      ? "Android background reminders active — " + notifications.length + " upcoming task(s) scheduled."
+      : "Android reminders enabled. Upcoming notification ke liye task par future due date set karein.";
   } catch (error) {
     console.warn("RAZA TECH AI native reminder sync failed:", error);
   }
