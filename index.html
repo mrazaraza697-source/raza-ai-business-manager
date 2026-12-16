@@ -1782,8 +1782,8 @@ async function syncNativeTaskReminders(tasks) {
   const plugin = getNativeLocalNotifications();
   if (!plugin) return;
   try {
-    const allowed = await requestNativeTaskNotificationPermission(plugin);
-    if (!allowed) return;
+    const permission = await plugin.checkPermissions();
+    if (permission.display !== "granted") return;
     const pending = await plugin.getPending();
     const oldTaskReminders = (pending.notifications || []).filter(item => item.extra?.source === "raza-task");
     if (oldTaskReminders.length) {
