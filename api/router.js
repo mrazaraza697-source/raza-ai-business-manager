@@ -1,4 +1,5 @@
 import advertisement from "../lib/handlers/advertisement.js";
+import agent from "../lib/handlers/agent.js";
 import analytics from "../lib/handlers/analytics.js";
 import assistant from "../lib/handlers/assistant.js";
 import automation from "../lib/handlers/automation.js";
@@ -44,7 +45,7 @@ function rateLimitUser(userId) {
 }
 
 const handlers = {
-  advertisement, analytics, assistant, automation, content,
+  agent, advertisement, analytics, assistant, automation, content,
   "customer-support": customerSupport, database, email,
   "facebook-oauth": facebookOAuth, "facebook-auto-reply": facebookAutoReply, health, integrations,
   notifications, products, reports, scheduler, seo,
@@ -105,7 +106,7 @@ export default async function handler(req, res) {
     }
     if (name === "health" || name === "whatsapp-webhook") return await selectedHandler(req, res);
     // Vercel Cron job authenticates itself with CRON_SECRET inside the handler.
-    if (name === "social-autopost" && String(req.query.action || "") === "cron" && req.method === "GET") return await selectedHandler(req, res);
+    if ((name === "social-autopost" || name === "agent") && String(req.query.action || "") === "cron" && req.method === "GET") return await selectedHandler(req, res);
     const user = await verifyUser(req);
     if (!user || !user.id) return res.status(401).json({ error: "Unauthorized. Please login again." });
     if (!rateLimitUser(user.id)) {

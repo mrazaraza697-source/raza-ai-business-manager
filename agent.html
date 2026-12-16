@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fb"><title>Autonomous Agent — RAZA TECH AI</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#17233c;background:#f5f7fb;--brand:#5557d9;--muted:#748099;--line:#e8ecf3}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:900px;margin:0 auto;padding:24px 16px 56px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}.brand{font-weight:800;letter-spacing:-.3px}.brand small{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:3px}.link{color:var(--brand);text-decoration:none;font-size:13px;font-weight:700}.hero{padding:24px;border-radius:18px;background:linear-gradient(120deg,#4f51ce,#7c7ded);color:white;margin-bottom:18px}.hero h1{font-size:26px;margin:0 0 8px}.hero p{margin:0;color:#e8e8ff;font-size:13px;line-height:1.6}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;margin-bottom:16px;box-shadow:0 10px 28px #25335a0a}.card h2{font-size:15px;margin:0 0 7px}.sub{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 17px}.field{margin:12px 0}.field label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}.field input,.field textarea{width:100%;border:1px solid #dfe4ef;border-radius:9px;padding:11px;font:inherit;font-size:13px;background:white}.field textarea{min-height:110px;resize:vertical}.btn{border:0;border-radius:9px;background:var(--brand);color:white;padding:11px 16px;font-weight:750;font-size:12px}.btn:disabled{opacity:.6}.muted{color:var(--muted);font-size:11px}.job{padding:15px 0;border-top:1px solid var(--line)}.job:first-child{border-top:0}.jobtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.job strong{font-size:13px}.status{font-size:10px;font-weight:800;padding:5px 8px;border-radius:20px;background:#eef0ff;color:#4d4fc3;white-space:nowrap}.job p{font-size:12px;line-height:1.6;color:#56627a;white-space:pre-wrap;overflow-wrap:anywhere}.result{padding:12px;background:#f8f9fd;border:1px solid #edf0f5;border-radius:9px}.hidden{display:none!important}#notice{font-size:12px;margin-top:12px;color:#4b55a7}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div class="brand">RAZA TECH AI<small>Autonomous Cloud Agent</small></div><a class="link" href="/">← Dashboard</a></header>
+<section class="hero"><h1>Let RAZA TECH AI do the work</h1><p>Task likhein aur time set karein. Cloud worker scheduled task ko process karega — mobile app band ho tab bhi. Safe drafts, plans aur analysis khud prepare honge. Publish, send, spending aur deletion jaise external actions approval ke baghair nahi honge.</p></section>
+<section class="card"><h2>New Agent Task</h2><p class="sub">Clear instructions dein. Example: “The Beauty Vault ke liye 7 din ka Instagram content calendar banao, Roman Urdu mein.”</p>
+<form id="jobForm"><div class="field"><label for="title">Task title</label><input id="title" maxlength="180" required placeholder="Weekly content plan"></div>
+<div class="field"><label for="objective">RAZA TECH AI ko kya kaam karna hai?</label><textarea id="objective" maxlength="6000" required placeholder="Kaam ki detail, expected result aur zaroori context likhein..."></textarea></div>
+<div class="field"><label for="runAt">Start time (Pakistan local time)</label><input id="runAt" type="datetime-local"></div>
+<button class="btn" id="saveBtn" type="submit">＋ Schedule Agent Task</button><div id="notice"></div></form></section>
+<section class="card"><h2>Agent Activity</h2><p class="sub">Live status auto-refresh hota rahega.</p><div id="jobs"><span class="muted">Loading tasks…</span></div></section>
+<p class="muted">RAZA TECH AI cloud mein task run karta hai. Yeh human nahi hai aur har real-world action ke liye connected official integration aur zaroori approval chahiye.</p>
+</main>
+<script>
+const SUPABASE_URL="https://wdxqnoyjclplrgtudqfp.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
+const supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:localStorage}});
+const $=id=>document.getElementById(id);
+let session=null;
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function statusLabel(s){return ({queued:"Scheduled",running:"Working",awaiting_approval:"Needs approval",completed:"Completed",failed:"Failed",cancelled:"Cancelled"})[s]||s;}
+async function api(method,body){const response=await fetch("/api/router?handler=agent",{method,headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Request failed");return data;}
+async function loadJobs(){try{const data=await api("GET");$("jobs").innerHTML=data.jobs.length?data.jobs.map(j=>'<article class="job"><div class="jobtop"><strong>'+esc(j.title)+'</strong><span class="status">'+esc(statusLabel(j.status))+'</span></div><div class="muted">Start: '+esc(new Date(j.run_at).toLocaleString())+'</div><p>'+esc(j.objective)+'</p>'+(j.result?'<div class="result"><strong>RAZA TECH AI result</strong><p>'+esc(j.result)+'</p></div>':"")+(j.last_error?'<p style="color:#b45309">Issue: '+esc(j.last_error)+'</p>':"")+'</article>').join(""):'<span class="muted">Abhi koi agent task nahi. Pehla task create karein.</span>';}catch(e){$("jobs").textContent=e.message;}}
+async function init(){const {data}=await supabase.auth.getSession();session=data.session;if(!session){$("jobs").textContent="Pehle main dashboard par login karein, phir Autonomous Agent open karein.";return;}await loadJobs();setInterval(loadJobs,20000);}
+$("jobForm").addEventListener("submit",async e=>{e.preventDefault();if(!session){$("notice").textContent="Pehle login karein.";return;}const btn=$("saveBtn");btn.disabled=true;$("notice").textContent="Cloud mein save ho raha hai…";try{const raw=$("runAt").value;const runAt=raw?new Date(raw).toISOString():new Date().toISOString();await api("POST",{title:$("title").value,objective:$("objective").value,runAt});$("jobForm").reset();$("notice").textContent="Task cloud mein save ho gaya. Worker scheduled time par process karega.";await loadJobs();}catch(err){$("notice").textContent=err.message;}finally{btn.disabled=false;}});
+init();
+</script></body></html>
