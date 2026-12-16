@@ -1758,16 +1758,74 @@ function getSentTaskReminders() {
   catch (_) { return []; }
 }
 
+function getNativeLocalNotifications() {
+  if (!window.Capacitor || !window.Capacitor.isNativePlatform?.()) return null;
+  return window.Capacitor.Plugins?.LocalNotifications || null;
+}
+
+function getNativeTaskNotificationId(taskId) {
+  let hash = 2166136261;
+  for (const char of String(taskId)) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 2147483646 + 1;
+}
+
+async function requestNativeTaskNotificationPermission(plugin) {
+  let permission = await plugin.checkPermissions();
+  if (permission.display !== "granted") permission = await plugin.requestPermissions();
+  return permission.display === "granted";
+}
+
+async function syncNativeTaskReminders(tasks) {
+  const plugin = getNativeLocalNotifications();
+  if (!plugin) return;
+  try {
+    const allowed = await requestNativeTaskNotificationPermission(plugin);
+    if (!allowed) return;
+    const pending = await plugin.getPending();
+    const oldTaskReminders = (pending.notifications || []).filter(item => item.extra?.source === "raza-task");
+    if (oldTaskReminders.length) {
+      await plugin.cancel({ notifications: oldTaskReminders.map(item => ({ id: item.id })) });
+    }
+    const now = Date.now();
+    const notifications = (tasks || [])
+      .filter(task => ["pending", "in_progress"].includes(task.status) && task.due_date && new Date(task.due_date).getTime() > now)
+      .map(task => ({
+        id: getNativeTaskNotificationId(task.id),
+        title: "RAZA TECH AI — Task reminder",
+        body: task.title + " is due. Open My Tasks to update its status.",
+        schedule: { at: new Date(task.due_date), allowWhileIdle: true },
+        extra: { source: "raza-task", taskId: String(task.id) }
+      }));
+    if (notifications.length) await plugin.schedule({ notifications });
+  } catch (error) {
+    console.warn("RAZA TECH AI native reminder sync failed:", error);
+  }
+}
+
 async function enableTaskNotifications() {
   const status = document.getElementById("taskReminderStatus");
-  if (!("Notification" in window)) {
-    status.textContent = "Is browser mein notifications supported nahi hain.";
-    return;
-  }
+  const nativePlugin = getNativeLocalNotifications();
   try {
+    if (nativePlugin) {
+      const allowed = await requestNativeTaskNotificationPermission(nativePlugin);
+      if (!allowed) {
+        status.textContent = "Android notification permission allow nahi hui. App Settings mein Notifications enable karein.";
+        return;
+      }
+      await loadWorkspaceTasks();
+      status.textContent = "Android reminders enabled. App band hone par bhi scheduled tasks ki notification aayegi.";
+      return;
+    }
+    if (!("Notification" in window)) {
+      status.textContent = "Is browser mein notifications supported nahi hain.";
+      return;
+    }
     const permission = await Notification.requestPermission();
     status.textContent = permission === "granted"
-      ? "Reminders enabled. Due tasks par browser notification milegi jab app open ho."
+      ? "Reminders enabled. Browser notification ke liye app open rehni chahiye."
       : "Notifications allow nahi huin. Browser site settings mein permission enable karein.";
     if (permission === "granted") checkWorkspaceTaskReminders();
   } catch (error) {
@@ -1814,6 +1872,7 @@ async function loadWorkspaceTasks() {
     if (error) throw error;
     list.innerHTML = "";
     const tasks = data || [];
+    await syncNativeTaskReminders(tasks);
     const counts = { pending: 0, in_progress: 0, completed: 0 };
     tasks.forEach(task => { if (Object.prototype.hasOwnProperty.call(counts, task.status)) counts[task.status]++; });
     const stats = document.getElementById("taskStats");
