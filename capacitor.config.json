@@ -1,0 +1,10 @@
+{
+  "appId": "com.razatechnologies.razaai",
+  "appName": "RAZA TECH AI",
+  "webDir": "www",
+  "server": {
+    "url": "https://raza-ai-business-manager.vercel.app",
+    "cleartext": false,
+    "androidScheme": "https"
+  }
+}

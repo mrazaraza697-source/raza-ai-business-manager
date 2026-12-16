@@ -1,8 +1,19 @@
-
 {
   "name": "raza-ai-business-manager",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
-  "description": "AI-powered business management platform by RAZA TECHNOLOGIES AI"
+  "description": "AI-powered business management platform by RAZA TECHNOLOGIES AI",
+  "scripts": {
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/local-notifications": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
 }
