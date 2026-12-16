@@ -1760,7 +1760,7 @@ function getSentTaskReminders() {
 
 function getNativeLocalNotifications() {
   if (!window.Capacitor || !window.Capacitor.isNativePlatform?.()) return null;
-  return window.Capacitor.Plugins?.LocalNotifications || null;
+  return window.RazaLocalNotifications || window.Capacitor.Plugins?.LocalNotifications || null;
 }
 
 function getNativeTaskNotificationId(taskId) {
@@ -2203,5 +2203,9 @@ async function saveFacebookAutoReply(enabled) {
 document.addEventListener("DOMContentLoaded", loadFacebookAutoReplyStatus);
 </script>
 
+<script type="module">
+  import { LocalNotifications } from "https://esm.sh/@capacitor/local-notifications@7.0.0";
+  window.RazaLocalNotifications = LocalNotifications;
+</script>
 </body>
 </html>
