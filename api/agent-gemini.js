@@ -29,7 +29,7 @@ export default async function handler(req, res) {
 
   try {
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" +
         encodeURIComponent(apiKey),
       {
         method: "POST",
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ success: false, error: "Gemini returned an empty response." });
     }
 
-    return res.status(200).json({ success: true, text, provider: "Google Gemini", model: "gemini-2.5-flash" });
+    return res.status(200).json({ success: true, text, provider: "Google Gemini", model: "gemini-3.5-flash-lite" });
   } catch (error) {
     console.error("RAZA agent Gemini proxy error:", error?.message || "Unknown error");
     return res.status(503).json({ success: false, error: "Gemini service is temporarily unavailable." });
