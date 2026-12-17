@@ -1,4 +1,5 @@
 import advertisement from "../lib/handlers/advertisement.js";
+import agentControl from "../lib/handlers/agent-control.js";
 import analytics from "../lib/handlers/analytics.js";
 import assistant from "../lib/handlers/assistant.js";
 import automation from "../lib/handlers/automation.js";
