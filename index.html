@@ -172,9 +172,9 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
             <div class="field"><label for="plannerPriority">Priority</label><select id="plannerPriority"><option value="AI suggest kare">AI suggest kare</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select></div>
             <div class="field full"><label for="plannerDetails">Extra details <span class="optional">(optional)</span></label><textarea id="plannerDetails" maxlength="2000" placeholder="Budget, available time, products ya koi important limitation..."></textarea></div>
           </div>
-          <div class="form-actions"><button class="btn" id="generateGoalPlanButton" onclick="generateWorkspacePlan()">✳ Generate goal plan</button><button class="btn btn-secondary" id="saveGoalPlanButton" onclick="saveWorkspacePlanAsTask()" disabled>＋ Approve & save as task</button></div>
+          <div class="form-actions"><button class="btn" id="generateGoalPlanButton" onclick="generateWorkspacePlan()">✳ Send to RAZA AI Agent</button><button class="btn btn-secondary" type="button" onclick="loadAgentJobs()">↻ Refresh approval queue</button></div>
           <p class="hint" id="plannerMessage" role="status" aria-live="polite">AI sirf plan suggest karega. Aapki approval ke baghair task create nahi hoga.</p>
-          <div class="output-box" id="plannerOutput" aria-live="polite" data-placeholder="Aapka AI goal plan yahan nazar aayega." style="min-height:180px"></div>
+          <div class="output-box" id="plannerOutput" aria-live="polite" data-placeholder="Aapka AI goal plan yahan nazar aayega." style="min-height:180px"></div><div class="section-title" style="margin-top:18px"><h2>AI approval queue</h2><span>Owner controlled</span></div><div id="agentJobsList" aria-live="polite"><p class="hint">AI agent jobs yahan nazar aayengi.</p></div>
         </article>
         <div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="taskStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0" aria-live="polite"></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
 
@@ -446,7 +446,7 @@ function showPage(id, button) {
   document.getElementById("pageTitle").textContent = pages[id];
   document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
   if (button) button.classList.add("active");
-  if (id === "tasks") loadWorkspaceTasks();
+  if (id === "tasks") { loadWorkspaceTasks(); loadAgentJobs(); }
   if (id === "assistant") loadAIMemories();
 }
 
@@ -2220,5 +2220,153 @@ document.addEventListener("DOMContentLoaded", loadFacebookAutoReplyStatus);
   window.RazaLocalNotifications = LocalNotifications;
 </script>
   <script src="/auth-guard.js"></script>
+
+<script>
+async function agentControlApi(action, method = "GET", body = null) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle RAZA AI account mein login karein.");
+  const response = await fetch("/api/router.js?handler=agent-control&action=" + encodeURIComponent(action), {
+    method,
+    headers: { "Authorization": "Bearer " + session.access_token, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Agent request failed.");
+  return data;
+}
+
+async function generateWorkspacePlan() {
+  const goal = document.getElementById("plannerGoal").value.trim();
+  const deadline = document.getElementById("plannerDeadline").value;
+  const priority = document.getElementById("plannerPriority").value;
+  const details = document.getElementById("plannerDetails").value.trim();
+  const output = document.getElementById("plannerOutput");
+  const message = document.getElementById("plannerMessage");
+  const button = document.getElementById("generateGoalPlanButton");
+  if (!goal) { message.textContent = "Pehle apna business goal likhein."; return; }
+  button.disabled = true;
+  output.textContent = "RAZA TECH AI job create kar raha hai...";
+  message.textContent = "Job queue mein add ho rahi hai. Worker AI plan banayega; abhi koi task execute nahi hoga.";
+  try {
+    const objective = [
+      "Business goal: " + goal,
+      deadline ? "Target date: " + deadline : "",
+      "Priority: " + priority,
+      details ? "Extra details: " + details : ""
+    ].filter(Boolean).join("\n");
+    const result = await agentControlApi("create", "POST", {
+      title: ("Business goal: " + goal).slice(0, 180),
+      objective
+    });
+    output.textContent = "AI job successfully queue mein add ho gayi. Job ID: " + result.job.id + "\n\nRAZA TECH AI agle worker cycle mein plan banayega. Approval queue refresh karein.";
+    await loadAgentJobs();
+  } catch (error) {
+    output.textContent = "Job create nahi hui: " + error.message;
+    message.textContent = "Request failed. Login aur connection check karein.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadAgentJobs() {
+  const list = document.getElementById("agentJobsList");
+  if (!list || !window.razaSupabase) return;
+  list.textContent = "AI approval queue load ho rahi hai...";
+  try {
+    const result = await agentControlApi("list");
+    list.innerHTML = "";
+    const jobs = result.jobs || [];
+    if (!jobs.length) {
+      list.textContent = "Abhi koi AI agent job nahi. Upar business goal submit karein.";
+      return;
+    }
+    jobs.forEach(job => {
+      const card = document.createElement("article");
+      card.className = "card";
+      card.style.cssText = "padding:15px;margin:10px 0;box-shadow:none";
+      const heading = document.createElement("div");
+      heading.style.cssText = "display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap";
+      const title = document.createElement("strong");
+      title.textContent = job.title;
+      const state = document.createElement("span");
+      state.className = "output-status";
+      state.textContent = String(job.status || "unknown").replaceAll("_", " ");
+      heading.append(title, state);
+      card.append(heading);
+      const summary = document.createElement("p");
+      summary.className = "card-description";
+      summary.style.margin = "8px 0";
+      summary.textContent = job.plan?.summary || job.result || job.objective || "";
+      card.append(summary);
+      if (Array.isArray(job.plan?.steps) && job.plan.steps.length) {
+        const steps = document.createElement("ol");
+        steps.style.cssText = "padding-left:20px;font-size:12px;line-height:1.7";
+        job.plan.steps.forEach(step => {
+          const item = document.createElement("li");
+          item.textContent = step.task + (step.details ? " — " + step.details : "");
+          steps.append(item);
+        });
+        card.append(steps);
+      }
+      if (job.last_error) {
+        const error = document.createElement("p");
+        error.style.cssText = "color:#b45309;font-size:11px";
+        error.textContent = "Error: " + job.last_error;
+        card.append(error);
+      }
+      if (job.status === "awaiting_approval" || job.status === "planned") {
+        const actions = document.createElement("div");
+        actions.className = "form-actions";
+        const approve = document.createElement("button");
+        approve.className = "btn";
+        approve.type = "button";
+        approve.textContent = "Approve & create tasks";
+        approve.addEventListener("click", () => decideAgentJob(job.id, "approve", approve));
+        const reject = document.createElement("button");
+        reject.className = "btn btn-secondary";
+        reject.type = "button";
+        reject.textContent = "Reject";
+        reject.addEventListener("click", () => decideAgentJob(job.id, "reject", reject));
+        actions.append(approve, reject);
+        card.append(actions);
+      } else if (job.status === "queued" || job.status === "running") {
+        const hint = document.createElement("p");
+        hint.className = "hint";
+        hint.textContent = job.approved_at ? "Approved. Worker approved plan ke tasks create kar raha hai." : "AI worker plan tayyar kar raha hai. Refresh karein.";
+        card.append(hint);
+      } else if (job.status === "completed") {
+        const done = document.createElement("p");
+        done.className = "hint";
+        done.textContent = job.result || "Tasks created successfully.";
+        card.append(done);
+      }
+      list.append(card);
+    });
+  } catch (error) {
+    list.textContent = "Approval queue load nahi hui: " + error.message;
+  }
+}
+
+async function decideAgentJob(jobId, action, button) {
+  if (action === "approve" && !confirm("Approve karne par RAZA TECH AI is plan ke tasks aapki My Tasks list mein create karega. Kya aap approve karte hain?")) return;
+  if (action === "reject" && !confirm("Kya aap is AI plan ko reject karna chahte hain?")) return;
+  button.disabled = true;
+  try {
+    const result = await agentControlApi(action, "POST", { job_id: jobId });
+    const message = document.getElementById("plannerMessage");
+    if (message) message.textContent = action === "approve" ? "Approval save ho gayi. Worker agle minute tasks create karega." : "AI plan reject kar diya gaya.";
+    await loadAgentJobs();
+    if (action === "approve") await loadWorkspaceTasks();
+  } catch (error) {
+    alert("Action save nahi hua: " + error.message);
+    button.disabled = false;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadAgentJobs();
+});
+</script>
+
 </body>
 </html>
