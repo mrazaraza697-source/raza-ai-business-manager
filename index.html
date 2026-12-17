@@ -712,11 +712,23 @@ function setVoiceStatus(text) {
 }
 function speakLiveReply(text) {
   if (!voiceSpeakingEnabled || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
+  const synth = window.speechSynthesis;
+  synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text.slice(0, 3500));
-  utterance.lang = /[\u0600-\u06FF]/.test(text) ? "ur-PK" : "en-GB";
-  utterance.rate = 1;
-  window.speechSynthesis.speak(utterance);
+  const hasUrduScript = /[\u0600-\u06FF]/.test(text);
+  const isRomanUrdu = /\b(kya|hai|hain|aap|ap|mein|mujhe|karna|karo|batao|theek|shukriya|urdu|acha|achha)\b/i.test(text);
+  const voices = synth.getVoices();
+  const preferred = hasUrduScript
+    ? voices.find(v => /^ur([_-]|$)/i.test(v.lang))
+    : isRomanUrdu
+      ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
+      : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang));
+  utterance.lang = preferred?.lang || (hasUrduScript || isRomanUrdu ? "ur-PK" : "en-GB");
+  if (preferred) utterance.voice = preferred;
+  utterance.rate = 0.92;
+  utterance.onstart = () => setVoiceStatus("Jawab bol raha hoon...");
+  utterance.onend = () => { if (!liveAssistantBusy) setVoiceStatus("Ready — aap bol sakte hain"); };
+  synth.speak(utterance);
 }
 window.toggleVoiceOutput = function() {
   voiceSpeakingEnabled = !voiceSpeakingEnabled;
