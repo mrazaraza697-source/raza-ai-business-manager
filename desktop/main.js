@@ -6,7 +6,7 @@ import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
-const API_URL = "https://raza-ai-business-manager.vercel.app/api/router.js?handler=assistant";
+const API_URL = "https://raza-ai-business-manager.vercel.app/api/router?handler=assistant";
 let mainWindow;
 let authSession = null;
 
@@ -39,10 +39,10 @@ function registerSafeHandlers() {
     return true;
   });
 
-  ipcMain.handle("raza:ai-chat", async (event, message) => {
+  ipcMain.handle("raza:ai-chat", async (event, messages) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     if (!authSession?.accessToken) throw new Error("Pehle RAZA AI account mein login karein.");
-    if (typeof message !== "string" || !message.trim() || message.length > 12000) throw new Error("Message 1 se 12000 characters ka hona chahiye.");
+    if (!Array.isArray(messages) || !messages.length || messages.length > 20 || messages.some(item => !item || !["user","assistant"].includes(item.role) || typeof item.content !== "string" || !item.content.trim() || item.content.length > 12000)) throw new Error("Conversation message invalid hai.");
     if (Date.now() > authSession.expiresAt - 30000) {
       const refresh = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
         method: "POST",
@@ -59,7 +59,7 @@ function registerSafeHandlers() {
     const response = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + authSession.accessToken },
-      body: JSON.stringify({ message, task: "desktop_chat" })
+      body: JSON.stringify({ messages, message: messages[messages.length - 1].content, task: "desktop_chat" })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.text) throw new Error(data.error || "AI response nahi mil saka.");
