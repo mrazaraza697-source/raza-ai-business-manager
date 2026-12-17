@@ -314,10 +314,10 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
         </article>
 
         <article class="card" style="margin:0 0 17px;">
-          <div class="output-top"><div><h2>Automatic Facebook replies</h2><p class="card-description">RAZA can reply to new customer messages and Page comments automatically. Replies stay inside Meta's messaging rules; messages are answered only during the 24-hour reply window.</p></div><span class="output-status" id="facebookAutoReplyStatus">Checking...</span></div>
+          <div class="output-top"><div><h2>Automatic Facebook replies</h2><p class="card-description">RAZA prepares AI reply drafts for new customer messages and Page comments. Every reply needs your approval before it is sent, within Meta's 24-hour messaging window.</p></div><span class="output-status" id="facebookAutoReplyStatus">Checking...</span></div>
           <div class="field"><label for="facebookAutoReplyContext">Business facts and reply rules</label><textarea id="facebookAutoReplyContext" style="min-height:120px">The Beauty Vault sells hair-care products in Pakistan, including shampoo, hair oil, hair serum and a hair-care set. Website: https://www.thebeautyvault.store. Never invent prices, stock, delivery, ingredients, health results, refunds or order status. Ask a team member to handle order, payment, complaint, refund, price or health questions.</textarea></div>
-          <div class="form-actions"><button class="btn" id="facebookAutoReplyStart" onclick="saveFacebookAutoReply(true)">Start automatic replies</button><button class="btn btn-secondary" id="facebookAutoReplyPause" onclick="saveFacebookAutoReply(false)" hidden>Pause automatic replies</button></div>
-          <p class="hint">Phone numbers and email addresses are removed before customer text is sent to the AI reply service. Replies are logged so you can see when a team member should follow up.</p>
+          <div class="form-actions"><button class="btn" id="facebookAutoReplyStart" onclick="saveFacebookAutoReply(true)">Start AI reply drafts</button><button class="btn btn-secondary" id="facebookAutoReplyPause" onclick="saveFacebookAutoReply(false)" hidden>Pause automatic replies</button></div>
+          <p class="hint">Phone numbers and email addresses are removed before customer text is sent to the AI reply service. Replies appear in the approval queue below. Order, payment, complaint, refund, price and health questions are held for a human team member.</p>
           <details class="hint"><summary>One-time Meta webhook setup</summary><p>Callback URL: <code>https://raza-ai-business-manager.vercel.app/api/facebook-webhook</code></p><p>In Meta Developers → Webhooks, add the Page object, use the callback URL and verification token I provide, then subscribe to <code>feed</code> and <code>messages</code>.</p><p>Login for Business must grant <code>pages_messaging</code> and <code>pages_manage_engagement</code>. Meta App Review may be required before this works for people outside the app's developer/test roles.</p></details>
           <div id="facebookAutoReplyHistory" class="hint" aria-live="polite"></div>
         </article>
@@ -2440,6 +2440,85 @@ async function decideFacebookPost(postId, action, button) {
     button.disabled = false;
   }
 }
+</script>
+
+
+<script>
+window.loadFacebookAutoReplyStatus = async function() {
+  const status = document.getElementById("facebookAutoReplyStatus");
+  if (!status || !window.razaSupabase) return;
+  try {
+    const data = await facebookAutoReplyApi("status");
+    const start = document.getElementById("facebookAutoReplyStart");
+    const pause = document.getElementById("facebookAutoReplyPause");
+    if (data.enabled) {
+      status.textContent = "AI reply drafts ON — approval required";
+      status.style.color = "#178568";
+      if (start) start.hidden = true;
+      if (pause) pause.hidden = false;
+      const context = document.getElementById("facebookAutoReplyContext");
+      if (context && data.businessContext) context.value = data.businessContext;
+    } else {
+      status.textContent = data.configured ? "Paused" : "Not started";
+      status.style.color = "";
+      if (start) { start.hidden = false; start.textContent = data.configured ? "Resume AI reply drafts" : "Start AI reply drafts"; }
+      if (pause) pause.hidden = true;
+    }
+    const history = document.getElementById("facebookAutoReplyHistory");
+    if (!history) return;
+    history.innerHTML = "";
+    (data.events || []).slice(0, 8).forEach(event => {
+      const card = document.createElement("div");
+      card.style.cssText = "padding:12px 0;border-top:1px solid var(--line);display:grid;gap:7px";
+      const label = document.createElement("strong");
+      label.textContent = (event.event_type === "message" ? "Messenger" : "Page comment") + " · " + (event.status || "").replaceAll("_", " ");
+      const incoming = document.createElement("p");
+      incoming.textContent = "Customer: " + (event.customer_text_redacted || "");
+      incoming.style.cssText = "margin:0;font-size:11px;color:var(--muted)";
+      const reply = document.createElement("p");
+      reply.textContent = "AI draft: " + (event.reply_text || event.error || "");
+      reply.style.cssText = "margin:0;font-size:12px;white-space:pre-wrap";
+      card.append(label, incoming, reply);
+      if (event.status === "awaiting_approval" && event.needs_human) {
+        const note = document.createElement("p");
+        note.className = "hint";
+        note.textContent = "Human follow-up required — AI send is blocked for this request.";
+        card.append(note);
+      } else if (event.status === "awaiting_approval") {
+        const actions = document.createElement("div");
+        actions.className = "form-actions";
+        const approve = document.createElement("button");
+        approve.className = "btn btn-small";
+        approve.textContent = "Approve & send reply";
+        approve.addEventListener("click", () => decideFacebookReply(event.id, "approve", approve));
+        const reject = document.createElement("button");
+        reject.className = "btn btn-secondary btn-small";
+        reject.textContent = "Reject";
+        reject.addEventListener("click", () => decideFacebookReply(event.id, "reject", reject));
+        actions.append(approve, reject);
+        card.append(actions);
+      }
+      history.append(card);
+    });
+  } catch (error) {
+    status.textContent = error.message;
+    status.style.color = "#b45309";
+  }
+};
+
+async function decideFacebookReply(eventId, action, button) {
+  if (action === "approve" && !confirm("Is exact Facebook reply ko customer ko bhejna hai?")) return;
+  if (action === "reject" && !confirm("Is AI reply draft ko reject karna hai?")) return;
+  button.disabled = true;
+  try {
+    await facebookAutoReplyApi(action, "POST", { eventId });
+    await loadFacebookAutoReplyStatus();
+  } catch (error) {
+    alert("Facebook reply action failed: " + error.message);
+    button.disabled = false;
+  }
+}
+document.addEventListener("DOMContentLoaded", () => window.loadFacebookAutoReplyStatus());
 </script>
 
 </body>
