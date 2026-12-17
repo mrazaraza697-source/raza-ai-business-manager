@@ -2206,7 +2206,7 @@ async function saveFacebookAutoReply(enabled) {
   try {
     const businessContext = document.getElementById("facebookAutoReplyContext")?.value.trim() || FACEBOOK_AUTO_REPLY_DEFAULT;
     const data = await facebookAutoReplyApi("settings", "POST", { enabled, businessContext });
-    status.textContent = enabled ? "Automatic replies are ON" : "Automatic replies paused";
+    status.textContent = enabled ? "AI reply drafts are ON — approval required" : "AI reply drafts paused";
     status.style.color = enabled ? "#178568" : "";
     await loadFacebookAutoReplyStatus();
   } catch(error) { status.textContent = error.message; status.style.color = "#b45309"; }
