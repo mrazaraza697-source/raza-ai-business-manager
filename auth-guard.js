@@ -70,7 +70,11 @@
     root.classList.toggle("raza-authenticated", signedIn);
     root.classList.remove("raza-auth-pending");
     root.classList.add("raza-auth-ready");
-    if (!signedIn && authCard) authCard.hidden = false;
+    if (authCard) authCard.hidden = signedIn;
+    const status = document.getElementById("authStatus");
+    const signOutButton = document.getElementById("signOutBtn");
+    if (status) status.textContent = signedIn ? "Signed in: " + (session.user.email || "") : "Not signed in";
+    if (signOutButton) signOutButton.hidden = !signedIn;
   }
 
   function guardRoute(name) {
