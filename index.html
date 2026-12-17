@@ -734,10 +734,14 @@ function speakLiveReply(text, languageHint) {
   const chooseVoice = () => {
     const voices = synth.getVoices();
     const preferred = language === "ur"
-      ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
-      : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang));
-    if (preferred) utterance.voice = preferred;
-    utterance.lang = preferred?.lang || (language === "ur" ? "ur-PK" : "en-GB");
+      ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang)) || voices.find(v => /^en-GB$/i.test(v.lang)) || voices[0]
+      : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang)) || voices[0];
+    if (preferred) {
+      utterance.voice = preferred;
+      utterance.lang = preferred.lang;
+    } else {
+      utterance.lang = language === "ur" ? "ur-PK" : "en-GB";
+    }
   };
   chooseVoice();
   utterance.rate = language === "ur" ? 0.88 : 0.96;
@@ -762,14 +766,8 @@ function speakLiveReply(text, languageHint) {
   liveSpeechPlaying = true;
   setVoiceStatus("Awaaz tayyar ho rahi hai...");
   synth.speak(utterance);
-  // Some browsers populate installed voices asynchronously.
-  if (!synth.getVoices().length) {
-    setTimeout(() => {
-      if (synth.speaking || synth.pending) return;
-      chooseVoice();
-      synth.speak(utterance);
-    }, 250);
-  }
+  // Use the browser's default available voice if an Urdu/Hindi voice is not installed.
+  // Do not submit the same utterance twice; that can cause silent or duplicate playback.
 }
 window.toggleVoiceOutput = function() {
   voiceSpeakingEnabled = !voiceSpeakingEnabled;
