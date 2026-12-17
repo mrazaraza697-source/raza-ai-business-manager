@@ -120,13 +120,14 @@ async function sendReply(kind, event, settings, connection, reply) {
   });
 }
 
-async function recordWebhookEvent(eventKey, settings, kind, text) {
+async function recordWebhookEvent(eventKey, settings, event) {
   const rows = await db("facebook_auto_reply_events?on_conflict=event_key", {
     method: "POST",
     headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
     body: JSON.stringify({
       event_key: eventKey, user_id: settings.user_id, page_id: settings.page_id,
-      event_type: kind, customer_text_redacted: sanitizeCustomerText(text),
+      event_type: event.kind, customer_text_redacted: sanitizeCustomerText(event.text),
+      sender_id: event.senderId || null, comment_id: event.commentId || null, event_timestamp: event.timestamp || null,
       status: "processing", needs_human: false
     })
   });
@@ -142,16 +143,12 @@ async function markEvent(eventKey, updates) {
 async function processCustomerEvent(event) {
   const settings = await getSettings(event.pageId);
   if (!settings) return;
-  const row = await recordWebhookEvent(event.eventKey, settings, event.kind, event.text);
+  const row = await recordWebhookEvent(event.eventKey, settings, event);
   if (!row) return;
   try {
-    const connection = await getConnection(settings);
-    if (!connection) throw new Error("Facebook Page connection is missing.");
     const { reply, needsHuman } = await generateReply(event.kind, event.text, settings.business_context);
-    await sendReply(event.kind, event, settings, connection, reply);
     await markEvent(event.eventKey, {
-      status: "replied", reply_text: reply, needs_human: needsHuman,
-      replied_at: new Date().toISOString()
+      status: "awaiting_approval", reply_text: reply, needs_human: needsHuman
     });
   } catch (error) {
     await markEvent(event.eventKey, {
