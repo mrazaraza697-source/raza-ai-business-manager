@@ -2428,6 +2428,8 @@ window.loadAutoPostStatus = async function() {
   }
 };
 
+document.addEventListener("DOMContentLoaded", () => window.loadAutoPostStatus());
+
 async function decideFacebookPost(postId, action, button) {
   if (action === "approve" && !confirm("Is exact Facebook caption ko connected Page par publish karna hai?")) return;
   if (action === "reject" && !confirm("Is caption ko reject karna hai?")) return;
