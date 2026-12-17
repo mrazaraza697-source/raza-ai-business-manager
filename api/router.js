@@ -45,7 +45,7 @@ function rateLimitUser(userId) {
 }
 
 const handlers = {
-  advertisement, analytics, assistant, automation, content,
+  advertisement, "agent-control": agentControl, analytics, assistant, automation, content,
   "customer-support": customerSupport, database, email,
   "facebook-oauth": facebookOAuth, "facebook-auto-reply": facebookAutoReply, health, integrations,
   notifications, products, reports, scheduler, seo,
