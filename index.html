@@ -178,10 +178,22 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
         </article>
         <div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="taskStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0" aria-live="polite"></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
 
-      <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your business copilot</div><h1>AI Assistant</h1><p class="page-subtitle">Ask for help with planning, marketing, customer communication, or day-to-day business tasks.</p></div></div>
-        <div class="form-layout"><article class="card form-card"><h2>What can I help with?</h2><p class="card-description">Share the goal and any important context. Review suggestions before acting on them.</p><div class="fields"><div class="field full"><label for="ask">Your task or question</label><textarea id="ask" placeholder="For example: suggest a 3-step launch plan for my new service..."></textarea></div></div><div class="form-actions"><button class="btn" onclick="askAI()">✳&nbsp; Ask assistant</button></div><p class="hint">AI responses can be inaccurate. Verify important facts and business decisions.</p></article>
-          <article class="card output-card"><div class="output-top"><h2>Assistant response</h2><span class="output-status">AI draft</span></div><div class="output-box" id="answer" aria-live="polite" data-placeholder="Your answer will appear here."></div><div class="form-actions"><button class="btn btn-secondary btn-small" onclick="saveOutput('answer')">Save response</button></div></article></div>
-        <article class="card activity-card" style="margin-top:16px"><div class="section-title"><h2>RAZA TECH AI Memory</h2><button class="btn btn-secondary btn-small" onclick="loadAIMemories()">↻ Refresh</button></div><p class="card-description">Yahan woh business facts aur preferences save karein jinhein RAZA TECH AI future chats mein yaad rakhe. Sirf aapki saved memories AI ko di jayengi.</p><div class="fields"><div class="field full"><label for="aiMemoryInput">Memory to remember</label><textarea id="aiMemoryInput" maxlength="1000" placeholder="Example: The Beauty Vault ka brand style black, dark green aur gold luxury theme hai."></textarea></div></div><div class="form-actions"><button class="btn" onclick="saveAIMemory()">＋ Save memory</button></div><p class="hint" id="aiMemoryStatus" role="status" aria-live="polite">Login karein to apni private AI memories manage kar sakte hain.</p><div id="aiMemoryList"><p class="hint">Saved memories yahan nazar aayengi.</p></div></article>
+      <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your live AI companion</div><h1>RAZA TECH AI</h1><p class="page-subtitle">Bolo ya type karo. AI tumhari baat samjhega, conversation yaad rakhega aur available safe business tools se kaam karega.</p></div></div>
+        <article class="card form-card">
+          <div class="section-title"><h2>Live conversation</h2><span id="voiceStatus" class="output-status" role="status">Ready</span></div>
+          <div id="liveChatMessages" aria-live="polite" style="height:min(52vh,520px);min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fafbff">
+            <div style="align-self:flex-start;max-width:88%;padding:12px 14px;border-radius:14px 14px 14px 4px;background:#fff;border:1px solid var(--line);font-size:13px;line-height:1.6">Assalam-o-alaikum! Main RAZA TECH AI hoon. Aap mujh se seedhi baat kar sakte hain. Mic dabayein aur bolna shuru karein.</div>
+          </div>
+          <div class="fields" style="margin-top:14px"><div class="field full"><label for="ask">Aap kya karwana chahte hain?</label><textarea id="ask" rows="2" placeholder="Yahan likhein ya mic se bol dein..."></textarea></div></div>
+          <div class="form-actions" style="flex-wrap:wrap">
+            <button class="btn" id="sendLiveMessage" onclick="askAI()">Send message</button>
+            <button class="btn btn-secondary" id="startVoiceButton" onclick="toggleVoiceInput()">🎙 Start speaking</button>
+            <button class="btn btn-secondary" id="voiceOutputButton" onclick="toggleVoiceOutput()">🔊 Voice replies: ON</button>
+            <button class="btn btn-secondary" onclick="clearLiveConversation()">New conversation</button>
+          </div>
+          <p class="hint">Mic ke liye browser permission zaroori hai. Voice recognition browser/device support par depend karti hai. External messages, posts, payments ya destructive actions bina explicit approval ke nahi honge.</p>
+        </article>
+        <article class="card activity-card" style="margin-top:16px"><div class="section-title"><h2>RAZA TECH AI Memory</h2><button class="btn btn-secondary btn-small" onclick="loadAIMemories()">↻ Refresh</button></div><p class="card-description">Yahan save ki hui business information future conversations mein AI ko di jayegi.</p><div class="fields"><div class="field full"><label for="aiMemoryInput">Memory to remember</label><textarea id="aiMemoryInput" maxlength="1000" placeholder="Business facts, preferences, ya rules..."></textarea></div></div><div class="form-actions"><button class="btn" onclick="saveAIMemory()">＋ Save memory</button></div><p class="hint" id="aiMemoryStatus" role="status" aria-live="polite">Login karein to private memories manage kar sakte hain.</p><div id="aiMemoryList"><p class="hint">Saved memories yahan nazar aayengi.</p></div></article>
       </section>
 
       <section class="page" id="content"><div class="page-heading"><div><div class="eyebrow">Create and refine</div><h1>Content Studio</h1><p class="page-subtitle">Create a platform-ready social media draft that sounds right for your business.</p></div></div>
@@ -678,34 +690,145 @@ async function runAI(handler, payload, outputId, button) {
   }
 }
 
-window.askAI = async function () {
-  const input = document.getElementById("ask");
-  const button = document.querySelector("#assistant .form-card button");
+const liveConversation = [];
+let voiceRecognition = null;
+let voiceListening = false;
+let voiceSpeakingEnabled = true;
+let liveAssistantBusy = false;
 
-  if (!input || !input.value.trim()) {
-    alert("Apna task likhein.");
+function addLiveChatBubble(text, who) {
+  const list = document.getElementById("liveChatMessages");
+  if (!list) return;
+  const bubble = document.createElement("div");
+  bubble.style.cssText = "align-self:" + (who === "user" ? "flex-end" : "flex-start") + ";max-width:90%;padding:12px 14px;border-radius:" + (who === "user" ? "14px 14px 4px 14px;background:#eeeeff;border:1px solid #ddddff" : "14px 14px 14px 4px;background:#fff;border:1px solid var(--line)") + ";font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere";
+  bubble.textContent = text;
+  list.append(bubble);
+  list.scrollTop = list.scrollHeight;
+  return bubble;
+}
+function setVoiceStatus(text) {
+  const status = document.getElementById("voiceStatus");
+  if (status) status.textContent = text;
+}
+function speakLiveReply(text) {
+  if (!voiceSpeakingEnabled || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text.slice(0, 3500));
+  utterance.lang = /[\u0600-\u06FF]/.test(text) ? "ur-PK" : "en-GB";
+  utterance.rate = 1;
+  window.speechSynthesis.speak(utterance);
+}
+window.toggleVoiceOutput = function() {
+  voiceSpeakingEnabled = !voiceSpeakingEnabled;
+  const button = document.getElementById("voiceOutputButton");
+  if (button) button.textContent = voiceSpeakingEnabled ? "🔊 Voice replies: ON" : "🔇 Voice replies: OFF";
+  if (!voiceSpeakingEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+};
+window.clearLiveConversation = function() {
+  liveConversation.length = 0;
+  const list = document.getElementById("liveChatMessages");
+  if (list) list.innerHTML = "";
+  addLiveChatBubble("Nayi conversation shuru. Batayein, kya kaam karna hai?", "assistant");
+  document.getElementById("ask").value = "";
+  setVoiceStatus("New conversation");
+};
+window.toggleVoiceInput = function() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    setVoiceStatus("Is browser mein voice input supported nahi. Chrome/Edge try karein.");
     return;
   }
-
-  let businessInfo = "";
+  if (voiceListening) {
+    voiceListening = false;
+    if (voiceRecognition) voiceRecognition.stop();
+    const button = document.getElementById("startVoiceButton");
+    if (button) button.textContent = "🎙 Start speaking";
+    setVoiceStatus("Microphone stopped");
+    return;
+  }
+  voiceRecognition = new SpeechRecognition();
+  voiceRecognition.lang = "en-GB";
+  voiceRecognition.continuous = true;
+  voiceRecognition.interimResults = true;
+  voiceRecognition.onstart = () => {
+    voiceListening = true;
+    document.getElementById("startVoiceButton").textContent = "⏹ Stop microphone";
+    setVoiceStatus("Listening... Boliye");
+  };
+  voiceRecognition.onresult = (event) => {
+    let finalText = "";
+    let interimText = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const phrase = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += phrase;
+      else interimText += phrase;
+    }
+    const input = document.getElementById("ask");
+    if (finalText.trim()) {
+      input.value = (input.value + " " + finalText).trim();
+      if (voiceRecognition && voiceListening) {
+        voiceListening = false;
+        voiceRecognition.stop();
+        askAI();
+      }
+    } else if (interimText && input) {
+      input.placeholder = interimText;
+    }
+  };
+  voiceRecognition.onerror = (event) => setVoiceStatus("Mic: " + event.error);
+  voiceRecognition.onend = () => {
+    if (voiceListening) {
+      try { voiceRecognition.start(); } catch {}
+    } else {
+      const button = document.getElementById("startVoiceButton");
+      if (button) button.textContent = "🎙 Start speaking";
+    }
+  };
+  try { voiceRecognition.start(); } catch (error) { setVoiceStatus("Mic start nahi hua: " + error.message); }
+};
+window.askAI = async function () {
+  const input = document.getElementById("ask");
+  const button = document.getElementById("sendLiveMessage");
+  const message = input?.value.trim();
+  if (!message || liveAssistantBusy) return;
+  liveAssistantBusy = true;
+  input.value = "";
+  addLiveChatBubble(message, "user");
+  liveConversation.push({ role: "user", text: message });
+  const pending = addLiveChatBubble("RAZA TECH AI soch raha hai...", "assistant");
+  if (button) { button.disabled = true; button.textContent = "Working..."; }
+  setVoiceStatus("Thinking...");
   try {
     const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
-    if (authError || !user) throw new Error("Please login first.");
+    if (authError || !user) throw new Error("Pehle account mein login karein.");
     const { data, error } = await window.razaSupabase.from("ai_memories")
       .select("memory").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
     if (error) throw error;
-    businessInfo = (data || []).map(item => "- " + item.memory).join("\n").slice(0, 6000);
+    const businessInfo = (data || []).map(item => "- " + item.memory).join("\n").slice(0, 6000);
+    const recentMessages = liveConversation.slice(-16);
+    const response = await callAI("assistant", {
+      prompt: message,
+      messages: recentMessages,
+      task: "live conversational business assistant",
+      businessInfo: businessInfo || "No user-approved long-term memories saved."
+    });
+    if (pending) pending.textContent = response;
+    liveConversation.push({ role: "assistant", text: response });
+    speakLiveReply(response);
+    setVoiceStatus("Ready — aap bol sakte hain");
+    const answer = document.getElementById("answer");
+    if (answer) answer.textContent = response;
   } catch (error) {
-    const status = document.getElementById("aiMemoryStatus");
-    if (status) status.textContent = "Memory load nahi hui; AI is request ko saved memory ke baghair process karega. " + error.message;
+    if (pending) pending.textContent = "Error: " + error.message;
+    setVoiceStatus("Connection error");
+  } finally {
+    liveAssistantBusy = false;
+    if (button) { button.disabled = false; button.textContent = "Send message"; }
   }
-
-  await runAI("assistant", {
-    prompt: input.value.trim(),
-    task: "business assistance",
-    businessInfo: businessInfo || "No user-approved long-term memories saved."
-  }, "answer", button);
 };
+document.addEventListener("keydown", event => {
+  if (event.target?.id === "ask" && (event.ctrlKey || event.metaKey) && event.key === "Enter") askAI();
+});
 
 async function loadAIMemories() {
   const list = document.getElementById("aiMemoryList");
