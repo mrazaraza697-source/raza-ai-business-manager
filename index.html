@@ -58,7 +58,8 @@
     @media(max-width:480px){.stats-grid{gap:10px}.stat-card{min-height:105px;padding:14px}.stat-value{font-size:22px}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.quick-grid{gap:9px}.quick-action{min-height:100px;flex-direction:column;gap:8px;padding:12px}.topbar-right .status-pill{padding:7px 8px;font-size:10px}}
   </style>
 <style>html.raza-auth-pending body > .sidebar,html.raza-auth-pending body > .main{visibility:hidden!important;pointer-events:none!important}</style>
-  <script>document.documentElement.classList.add("raza-auth-pending");</script>\n  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>document.documentElement.classList.add("raza-auth-pending");</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
   const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
@@ -1435,7 +1436,10 @@ async function signUp() {
 
   const { data, error } = await window.razaSupabase.auth.signUp({
     email,
-    password
+    password,
+    options: {
+      emailRedirectTo: window.location.origin
+    }
   });
 
   if (error) {
