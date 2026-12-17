@@ -767,7 +767,6 @@ window.toggleVoiceInput = function() {
     if (finalText.trim()) {
       input.value = (input.value + " " + finalText).trim();
       if (voiceRecognition && voiceListening) {
-        voiceListening = false;
         voiceRecognition.stop();
         askAI();
       }
@@ -777,9 +776,9 @@ window.toggleVoiceInput = function() {
   };
   voiceRecognition.onerror = (event) => setVoiceStatus("Mic: " + event.error);
   voiceRecognition.onend = () => {
-    if (voiceListening) {
+    if (voiceListening && !liveAssistantBusy) {
       try { voiceRecognition.start(); } catch {}
-    } else {
+    } else if (!voiceListening) {
       const button = document.getElementById("startVoiceButton");
       if (button) button.textContent = "🎙 Start speaking";
     }
@@ -824,6 +823,9 @@ window.askAI = async function () {
   } finally {
     liveAssistantBusy = false;
     if (button) { button.disabled = false; button.textContent = "Send message"; }
+    if (voiceListening && voiceRecognition) {
+      try { voiceRecognition.start(); } catch {}
+    }
   }
 };
 document.addEventListener("keydown", event => {
