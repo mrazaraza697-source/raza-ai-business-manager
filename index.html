@@ -719,7 +719,7 @@ function speakLiveReply(text) {
   const isRomanUrdu = /\b(kya|hai|hain|aap|ap|mein|mujhe|karna|karo|batao|theek|shukriya|urdu|acha|achha)\b/i.test(text);
   const voices = synth.getVoices();
   const preferred = hasUrduScript
-    ? voices.find(v => /^ur([_-]|$)/i.test(v.lang))
+    ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
     : isRomanUrdu
       ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
       : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang));
