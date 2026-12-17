@@ -695,6 +695,7 @@ let voiceRecognition = null;
 let voiceListening = false;
 let voiceSpeakingEnabled = true;
 let liveAssistantBusy = false;
+let liveSpeechPlaying = false;
 
 function addLiveChatBubble(text, who) {
   const list = document.getElementById("liveChatMessages");
@@ -716,23 +717,59 @@ function detectLiveLanguage(text) {
   const romanUrduWords = /\b(kya|kyun|kaise|hai|hain|ho|tha|thi|aap|ap|mein|main|mujhe|mera|meri|karna|karo|karein|batao|batayein|theek|shukriya|urdu|acha|achha|nahi|nahin|haan|han|chahiye|sakta|sakti|raha|rahi|liye|wala|wali|abhi|kal|kahan|kidhar|kaam|madad|salam|assalam)\b/i;
   return romanUrduWords.test(value) ? "ur" : "en";
 }
+function restartVoiceRecognitionAfterReply() {
+  if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying && voiceRecognition) {
+    try { voiceRecognition.start(); } catch {}
+  }
+}
 function speakLiveReply(text, languageHint) {
-  if (!voiceSpeakingEnabled || !("speechSynthesis" in window)) return;
+  if (!voiceSpeakingEnabled || !("speechSynthesis" in window)) {
+    setVoiceStatus("Voice output unavailable or switched off.");
+    return;
+  }
   const synth = window.speechSynthesis;
   synth.cancel();
   const language = languageHint || detectLiveLanguage(text);
-  const utterance = new SpeechSynthesisUtterance(text.slice(0, 3500));
-  const voices = synth.getVoices();
-  const preferred = language === "ur"
-    ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
-    : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang));
-  utterance.lang = preferred?.lang || (language === "ur" ? "ur-PK" : "en-GB");
-  if (preferred) utterance.voice = preferred;
+  const utterance = new SpeechSynthesisUtterance(String(text || "").slice(0, 3500));
+  const chooseVoice = () => {
+    const voices = synth.getVoices();
+    const preferred = language === "ur"
+      ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
+      : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang));
+    if (preferred) utterance.voice = preferred;
+    utterance.lang = preferred?.lang || (language === "ur" ? "ur-PK" : "en-GB");
+  };
+  chooseVoice();
   utterance.rate = language === "ur" ? 0.88 : 0.96;
-  utterance.onstart = () => setVoiceStatus("Jawab bol raha hoon...");
-  utterance.onerror = () => setVoiceStatus(language === "ur" ? "Urdu voice device par available nahi; Windows/Chrome Urdu or Hindi speech voice install karein." : "Voice playback error.");
-  utterance.onend = () => { if (!liveAssistantBusy) setVoiceStatus("Ready — aap bol sakte hain"); };
+  utterance.onstart = () => {
+    liveSpeechPlaying = true;
+    setVoiceStatus("Jawab bol raha hoon...");
+  };
+  utterance.onerror = (event) => {
+    liveSpeechPlaying = false;
+    setVoiceStatus("Voice playback error: " + (event.error || "unknown") + ". Browser speaker/audio settings check karein.");
+    restartVoiceRecognitionAfterReply();
+  };
+  utterance.onend = () => {
+    liveSpeechPlaying = false;
+    setVoiceStatus("Jawab mukammal — aap bol sakte hain");
+    restartVoiceRecognitionAfterReply();
+  };
+  // Speech output aur microphone ko ek waqt mein chalane se browser playback rok sakta hai.
+  if (voiceRecognition && voiceListening) {
+    try { voiceRecognition.stop(); } catch {}
+  }
+  liveSpeechPlaying = true;
+  setVoiceStatus("Awaaz tayyar ho rahi hai...");
   synth.speak(utterance);
+  // Some browsers populate installed voices asynchronously.
+  if (!synth.getVoices().length) {
+    setTimeout(() => {
+      if (synth.speaking || synth.pending) return;
+      chooseVoice();
+      synth.speak(utterance);
+    }, 250);
+  }
 }
 window.toggleVoiceOutput = function() {
   voiceSpeakingEnabled = !voiceSpeakingEnabled;
@@ -792,7 +829,7 @@ window.toggleVoiceInput = function() {
   };
   voiceRecognition.onerror = (event) => setVoiceStatus("Mic: " + event.error);
   voiceRecognition.onend = () => {
-    if (voiceListening && !liveAssistantBusy) {
+    if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying) {
       try { voiceRecognition.start(); } catch {}
     } else if (!voiceListening) {
       const button = document.getElementById("startVoiceButton");
@@ -841,8 +878,9 @@ window.askAI = async function () {
   } finally {
     liveAssistantBusy = false;
     if (button) { button.disabled = false; button.textContent = "Send message"; }
-    if (voiceListening && voiceRecognition) {
-      try { voiceRecognition.start(); } catch {}
+    if (voiceListening && voiceRecognition && !liveSpeechPlaying) {
+      // Recognition is restarted after speech output ends, not while RAZA TECH AI is speaking.
+      restartVoiceRecognitionAfterReply();
     }
   }
 };
