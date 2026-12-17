@@ -21,6 +21,7 @@ import socialAutopost from "../lib/handlers/social-autopost.js";
 import strategy from "../lib/handlers/strategy.js";
 import tasks from "../lib/handlers/tasks.js";
 import video from "../lib/handlers/video.js";
+import voiceAuth from "../lib/handlers/voice-auth.js";
 import whatsapp from "../lib/handlers/whatsapp.js";
 import whatsappWebhook from "./whatsapp-webhook.js";
 
@@ -48,7 +49,7 @@ const handlers = {
   advertisement, "agent-control": agentControl, analytics, assistant, automation, content,
   "customer-support": customerSupport, database, email,
   "facebook-oauth": facebookOAuth, "facebook-auto-reply": facebookAutoReply, health, integrations,
-  notifications, products, reports, scheduler, seo,
+  notifications, products, reports, scheduler, seo, "voice-auth": voiceAuth,
   "social-media": socialMedia, "social-autopost": socialAutopost, strategy, tasks, video, whatsapp,
   "whatsapp-webhook": whatsappWebhook
 };
