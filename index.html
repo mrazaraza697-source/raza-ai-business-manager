@@ -189,6 +189,8 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
             <button class="btn" id="sendLiveMessage" onclick="askAI()">Send message</button>
             <button class="btn btn-secondary" id="startVoiceButton" onclick="toggleVoiceInput()">🎙 Start speaking</button>
             <button class="btn btn-secondary" id="voiceOutputButton" onclick="toggleVoiceOutput()">🔊 Voice replies: ON</button>
+            <button class="btn btn-secondary" id="voiceEnrollButton" onclick="toggleVoiceEnrollment()">🔐 Register my voice</button>
+            <div id="voiceIdentityStatus" style="width:100%;font-size:12px;color:var(--muted)">Voice identity: not registered. Register your voice before voice commands.</div>
             <button class="btn btn-secondary" onclick="clearLiveConversation()">New conversation</button>
           </div>
           <p class="hint">Mic ke liye browser permission zaroori hai. Voice recognition browser/device support par depend karti hai. External messages, posts, payments ya destructive actions bina explicit approval ke nahi honge.</p>
@@ -695,7 +697,129 @@ let voiceRecognition = null;
 let voiceListening = false;
 let voiceSpeakingEnabled = true;
 let liveAssistantBusy = false;
+
 let liveSpeechPlaying = false;
+let voiceRecorder = null;
+let voiceRecorderStream = null;
+let voiceRecorderChunks = [];
+let voiceCommandProcessing = false;
+let voiceProfileEnrolled = false;
+let voiceEnrollmentRecording = false;
+
+async function startVoiceAudioCapture() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Is browser mein audio recording supported nahi.");
+  voiceRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  voiceRecorderChunks = [];
+  const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  voiceRecorder = new MediaRecorder(voiceRecorderStream, mimeType ? { mimeType } : undefined);
+  voiceRecorder.ondataavailable = event => { if (event.data?.size) voiceRecorderChunks.push(event.data); };
+  voiceRecorder.start(250);
+}
+function finishVoiceAudioCapture() {
+  return new Promise((resolve, reject) => {
+    if (!voiceRecorder) return reject(new Error("Audio recording available nahi."));
+    const recorder = voiceRecorder;
+    recorder.onstop = () => {
+      const blob = new Blob(voiceRecorderChunks, { type: recorder.mimeType || "audio/webm" });
+      voiceRecorderStream?.getTracks().forEach(track => track.stop());
+      voiceRecorder = null; voiceRecorderStream = null; voiceRecorderChunks = [];
+      resolve(blob);
+    };
+    recorder.onerror = () => {
+      voiceRecorderStream?.getTracks().forEach(track => track.stop());
+      voiceRecorder = null; voiceRecorderStream = null;
+      reject(new Error("Microphone recording failed."));
+    };
+    if (recorder.state !== "inactive") recorder.stop();
+    else reject(new Error("Recording already stopped."));
+  });
+}
+async function callVoiceAuth(action, blob) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle account mein login karein.");
+  let audioBase64 = "";
+  if (blob) {
+    audioBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+      reader.onerror = () => reject(new Error("Audio read nahi ho saka."));
+      reader.readAsDataURL(blob);
+    });
+  }
+  const response = await fetch("/api/router?handler=voice-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+    body: JSON.stringify({ action, audioBase64, mimeType: blob?.type || "audio/webm" })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Voice verification failed.");
+  return result;
+}
+async function refreshVoiceProfileStatus() {
+  try {
+    const result = await callVoiceAuth("status");
+    voiceProfileEnrolled = !!result.enrolled;
+    const status = document.getElementById("voiceIdentityStatus");
+    if (status) status.textContent = voiceProfileEnrolled
+      ? "Voice identity: registered. Commands require a voice match."
+      : "Voice identity: not registered. Register your voice before voice commands.";
+    return voiceProfileEnrolled;
+  } catch (error) {
+    const status = document.getElementById("voiceIdentityStatus");
+    if (status) status.textContent = "Voice identity unavailable: " + error.message;
+    return false;
+  }
+}
+window.toggleVoiceEnrollment = async function() {
+  const button = document.getElementById("voiceEnrollButton");
+  try {
+    if (!voiceEnrollmentRecording) {
+      await startVoiceAudioCapture();
+      voiceEnrollmentRecording = true;
+      if (button) button.textContent = "⏹ Finish voice registration";
+      setVoiceStatus("Apni normal awaaz mein 20 seconds boliye, phir Finish dabayein.");
+      return;
+    }
+    const blob = await finishVoiceAudioCapture();
+    voiceEnrollmentRecording = false;
+    if (button) button.textContent = "🔐 Register my voice";
+    if (blob.size < 12000) throw new Error("Recording bohat chhoti hai. Kam az kam 5 seconds, behtar 20 seconds boliye.");
+    setVoiceStatus("Aapki voice identity securely register ho rahi hai...");
+    const result = await callVoiceAuth("enroll", blob);
+    voiceProfileEnrolled = !!result.enrolled;
+    const status = document.getElementById("voiceIdentityStatus");
+    if (status) status.textContent = "Voice identity: registered. Only a matching voice can issue voice commands.";
+    setVoiceStatus(result.message || "Voice registration complete.");
+  } catch (error) {
+    voiceEnrollmentRecording = false;
+    if (voiceRecorder) { try { await finishVoiceAudioCapture(); } catch {} }
+    if (button) button.textContent = "🔐 Register my voice";
+    setVoiceStatus("Voice registration: " + error.message);
+  }
+};
+async function processVerifiedVoiceCommand(text) {
+  try {
+    const blob = await finishVoiceAudioCapture();
+    if (blob.size < 12000) throw new Error("Command recording 5 seconds se chhoti thi. Dobara boliye.");
+    setVoiceStatus("Aapki awaaz verify ho rahi hai...");
+    const result = await callVoiceAuth("verify", blob);
+    if (!result.verified) {
+      voiceCommandProcessing = false;
+      setVoiceStatus("Voice match nahi hui. Command reject kar di gayi.");
+      restartVoiceRecognitionAfterReply();
+      return;
+    }
+    const input = document.getElementById("ask");
+    if (input) input.value = text;
+    voiceCommandProcessing = false;
+    await askAI();
+  } catch (error) {
+    voiceCommandProcessing = false;
+    setVoiceStatus("Voice command reject: " + error.message);
+    restartVoiceRecognitionAfterReply();
+  }
+}
+
 
 function addLiveChatBubble(text, who) {
   const list = document.getElementById("liveChatMessages");
@@ -717,9 +841,12 @@ function detectLiveLanguage(text) {
   const romanUrduWords = /\b(kya|kyun|kaise|hai|hain|ho|tha|thi|aap|ap|mein|main|mujhe|mera|meri|karna|karo|karein|batao|batayein|theek|shukriya|urdu|acha|achha|nahi|nahin|haan|han|chahiye|sakta|sakti|raha|rahi|liye|wala|wali|abhi|kal|kahan|kidhar|kaam|madad|salam|assalam)\b/i;
   return romanUrduWords.test(value) ? "ur" : "en";
 }
-function restartVoiceRecognitionAfterReply() {
-  if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying && voiceRecognition) {
-    try { voiceRecognition.start(); } catch {}
+async function restartVoiceRecognitionAfterReply() {
+  if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying && !voiceCommandProcessing && voiceRecognition) {
+    try {
+      if (!voiceRecorder) await startVoiceAudioCapture();
+      voiceRecognition.start();
+    } catch (error) { setVoiceStatus("Mic restart nahi hua: " + error.message); }
   }
 }
 function speakLiveReply(text, languageHint) {
@@ -783,7 +910,7 @@ window.clearLiveConversation = function() {
   document.getElementById("ask").value = "";
   setVoiceStatus("New conversation");
 };
-window.toggleVoiceInput = function() {
+window.toggleVoiceInput = async function() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
     setVoiceStatus("Is browser mein voice input supported nahi. Chrome/Edge try karein.");
@@ -792,11 +919,18 @@ window.toggleVoiceInput = function() {
   if (voiceListening) {
     voiceListening = false;
     if (voiceRecognition) voiceRecognition.stop();
+    if (voiceRecorder) { try { await finishVoiceAudioCapture(); } catch {} }
     const button = document.getElementById("startVoiceButton");
     if (button) button.textContent = "🎙 Start speaking";
     setVoiceStatus("Microphone stopped");
     return;
   }
+  if (!await refreshVoiceProfileStatus()) {
+    setVoiceStatus("Pehle Register my voice karein. Unregistered voice commands allowed nahi.");
+    return;
+  }
+  try { await startVoiceAudioCapture(); }
+  catch (error) { setVoiceStatus("Secure voice recording start nahi hui: " + error.message); return; }
   voiceRecognition = new SpeechRecognition();
   voiceRecognition.lang = "ur-PK";
   voiceRecognition.continuous = true;
@@ -817,9 +951,10 @@ window.toggleVoiceInput = function() {
     const input = document.getElementById("ask");
     if (finalText.trim()) {
       input.value = (input.value + " " + finalText).trim();
-      if (voiceRecognition && voiceListening) {
+      if (voiceRecognition && voiceListening && !voiceCommandProcessing) {
+        voiceCommandProcessing = true;
         voiceRecognition.stop();
-        askAI();
+        processVerifiedVoiceCommand(finalText.trim());
       }
     } else if (interimText && input) {
       input.placeholder = interimText;
@@ -827,8 +962,8 @@ window.toggleVoiceInput = function() {
   };
   voiceRecognition.onerror = (event) => setVoiceStatus("Mic: " + event.error);
   voiceRecognition.onend = () => {
-    if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying) {
-      try { voiceRecognition.start(); } catch {}
+    if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying && !voiceCommandProcessing) {
+      restartVoiceRecognitionAfterReply();
     } else if (!voiceListening) {
       const button = document.getElementById("startVoiceButton");
       if (button) button.textContent = "🎙 Start speaking";
