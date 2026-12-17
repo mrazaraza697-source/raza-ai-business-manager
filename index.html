@@ -710,23 +710,27 @@ function setVoiceStatus(text) {
   const status = document.getElementById("voiceStatus");
   if (status) status.textContent = text;
 }
-function speakLiveReply(text) {
+function detectLiveLanguage(text) {
+  const value = String(text || "");
+  if (/[\u0600-\u06FF]/.test(value)) return "ur";
+  const romanUrduWords = /\b(kya|kyun|kaise|hai|hain|ho|tha|thi|aap|ap|mein|main|mujhe|mera|meri|karna|karo|karein|batao|batayein|theek|shukriya|urdu|acha|achha|nahi|nahin|haan|han|chahiye|sakta|sakti|raha|rahi|liye|wala|wali|abhi|kal|kahan|kidhar|kaam|madad|salam|assalam)\b/i;
+  return romanUrduWords.test(value) ? "ur" : "en";
+}
+function speakLiveReply(text, languageHint) {
   if (!voiceSpeakingEnabled || !("speechSynthesis" in window)) return;
   const synth = window.speechSynthesis;
   synth.cancel();
+  const language = languageHint || detectLiveLanguage(text);
   const utterance = new SpeechSynthesisUtterance(text.slice(0, 3500));
-  const hasUrduScript = /[\u0600-\u06FF]/.test(text);
-  const isRomanUrdu = /\b(kya|hai|hain|aap|ap|mein|mujhe|karna|karo|batao|theek|shukriya|urdu|acha|achha)\b/i.test(text);
   const voices = synth.getVoices();
-  const preferred = hasUrduScript
+  const preferred = language === "ur"
     ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
-    : isRomanUrdu
-      ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang))
-      : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang));
-  utterance.lang = preferred?.lang || (hasUrduScript || isRomanUrdu ? "ur-PK" : "en-GB");
+    : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang));
+  utterance.lang = preferred?.lang || (language === "ur" ? "ur-PK" : "en-GB");
   if (preferred) utterance.voice = preferred;
-  utterance.rate = 0.92;
+  utterance.rate = language === "ur" ? 0.88 : 0.96;
   utterance.onstart = () => setVoiceStatus("Jawab bol raha hoon...");
+  utterance.onerror = () => setVoiceStatus(language === "ur" ? "Urdu voice device par available nahi; Windows/Chrome Urdu or Hindi speech voice install karein." : "Voice playback error.");
   utterance.onend = () => { if (!liveAssistantBusy) setVoiceStatus("Ready — aap bol sakte hain"); };
   synth.speak(utterance);
 }
@@ -817,15 +821,17 @@ window.askAI = async function () {
     if (error) throw error;
     const businessInfo = (data || []).map(item => "- " + item.memory).join("\n").slice(0, 6000);
     const recentMessages = liveConversation.slice(-16);
+    const userLanguage = detectLiveLanguage(message);
     const response = await callAI("assistant", {
       prompt: message,
       messages: recentMessages,
+      responseLanguage: userLanguage,
       task: "live conversational business assistant",
       businessInfo: businessInfo || "No user-approved long-term memories saved."
     });
     if (pending) pending.textContent = response;
     liveConversation.push({ role: "assistant", text: response });
-    speakLiveReply(response);
+    speakLiveReply(response, userLanguage);
     setVoiceStatus("Ready — aap bol sakte hain");
     const answer = document.getElementById("answer");
     if (answer) answer.textContent = response;
