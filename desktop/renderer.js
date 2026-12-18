@@ -116,18 +116,29 @@ $("saveNote").addEventListener("click", async () => {
   } catch (error) { $("noteStatus").textContent = error.message || "Note save nahi hua."; }
   finally { $("saveNote").disabled = false; }
 });
+function setReminderMinimum() {
+  const field = $("reminderDue");
+  if (!field) return;
+  const minimum = new Date(Date.now() + 60 * 1000);
+  minimum.setSeconds(0, 0);
+  const localValue = new Date(minimum.getTime() - minimum.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  field.min = localValue;
+}
+setReminderMinimum();
+$("reminderDue").addEventListener("focus", setReminderMinimum);
 $("addReminder").addEventListener("click", async () => {
   const title = $("reminderTitle").value.trim();
   const dueValue = $("reminderDue").value;
   if (!title) { $("reminderStatus").textContent = "Pehle Reminder title box mein naam likhein."; $("reminderTitle").focus(); return; }
   if (!dueValue) { $("reminderStatus").textContent = "Pehle Date & time box mein date aur time select karein."; $("reminderDue").focus(); return; }
   const dueDate = new Date(dueValue);
-  if (!Number.isFinite(dueDate.getTime())) { $("reminderStatus").textContent = "Date & time valid nahi. Calendar se dobara select karein."; $("reminderDue").focus(); return; }
-  if (dueDate.getTime() <= Date.now()) { $("reminderStatus").textContent = "Reminder ka waqt ab se aage hona chahiye."; $("reminderDue").focus(); return; }
+  const dueTimestamp = dueDate.getTime();
+  if (!Number.isFinite(dueTimestamp)) { $("reminderStatus").textContent = "Date & time valid nahi. Calendar se dobara select karein."; $("reminderDue").focus(); return; }
+  if (dueTimestamp <= Date.now()) { $("reminderStatus").textContent = "Reminder ka waqt ab se aage hona chahiye."; setReminderMinimum(); $("reminderDue").focus(); return; }
   $("addReminder").disabled = true; $("reminderStatus").textContent = "Setting reminder...";
   try {
-    const reminders = await window.razaDesktop.addReminder(title, dueDate.toISOString());
-    $("reminderTitle").value = ""; $("reminderDue").value = ""; showReminders(reminders); $("reminderStatus").textContent = "Reminder set ho gaya.";
+    const reminders = await window.razaDesktop.addReminder(title, dueTimestamp);
+    $("reminderTitle").value = ""; $("reminderDue").value = ""; setReminderMinimum(); showReminders(reminders); $("reminderStatus").textContent = "Reminder set ho gaya.";
   } catch (error) { $("reminderStatus").textContent = error.message || "Reminder set nahi hua."; }
   finally { $("addReminder").disabled = false; }
 });
