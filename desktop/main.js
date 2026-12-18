@@ -103,6 +103,36 @@ function registerSafeHandlers() {
     authSession = null;
     return true;
   });
+  ipcMain.handle("raza:device-pair", async (event, code, deviceName, apiBaseUrl) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    const pairingCode = typeof code === "string" ? code.trim() : "";
+    const name = typeof deviceName === "string" ? deviceName.trim().slice(0, 100) : "";
+    if (!/^[A-Za-z0-9_-]{24,100}$/.test(pairingCode) || !name) throw new Error("Dashboard ka valid pairing code aur device name enter karein.");
+    const base = validateDeviceApiBase(apiBaseUrl);
+    const endpoint = new URL("/api/router.js?handler=device-control&action=pair-exchange", base);
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: pairingCode, device_name: name, agent_version: app.getVersion() })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.device_token || !data.device_id) throw new Error(data.error || "Device pairing failed.");
+    await saveDeviceCredential({ deviceId: data.device_id, deviceToken: data.device_token, apiBaseUrl: base, deviceName: name, pairedAt: new Date().toISOString() });
+    return { paired: true, deviceId: data.device_id, deviceName: name, capabilities: data.capabilities || [] };
+  });
+
+  ipcMain.handle("raza:device-status", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    const record = await readDeviceCredential();
+    if (!record?.deviceToken) return { paired: false };
+    const status = await heartbeatPairedDevice();
+    return { ...status, deviceName: record.deviceName || "Windows PC", pairedAt: record.pairedAt };
+  });
+
+  ipcMain.handle("raza:device-heartbeat", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    return heartbeatPairedDevice();
+  });
 
   ipcMain.handle("raza:ai-chat", async (event, messages) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
