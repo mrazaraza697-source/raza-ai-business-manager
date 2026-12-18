@@ -218,6 +218,15 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
           <div id="dashboardAgentActivityList" aria-live="polite"><p class="hint">Login ke baad AI job activity load hogi.</p></div>
           <p class="hint" id="dashboardAgentActivityUpdated">Not yet refreshed.</p>
         </article>
+        <article class="card activity-card" id="razaLocalDeviceCard">
+          <div class="section-title">
+            <div><h2>RAZA TECH AI — Windows Device</h2><span id="razaLocalDeviceSummary">Secure pairing service prepared</span></div>
+            <button class="btn btn-secondary btn-small" type="button" id="refreshRazaDevices">↻ Refresh</button>
+          </div>
+          <p class="card-description">Windows companion app abhi tayyar nahi hui. Is liye abhi pairing code generate nahi kiya ja raha. App ready hone par yahin se secure pairing hogi. Filhal yeh panel paired devices aur unki access revoke karne ke liye hai.</p>
+          <div id="razaDeviceList" aria-live="polite"><p class="hint">Login ke baad paired devices load honge.</p></div>
+          <p class="hint" id="razaDeviceUpdated">Local Windows access abhi active nahi hai.</p>
+        </article>
       </section>
 
       <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div>
@@ -2993,6 +3002,91 @@ document.addEventListener("DOMContentLoaded", () => {
   if (refreshButton) refreshButton.addEventListener("click", refreshDashboardAgentActivity);
   refreshDashboardAgentActivity();
   window.setInterval(refreshDashboardAgentActivity, 30000);
+});
+</script>
+
+<script>
+async function razaDeviceApi(action, method = "GET", body = null) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle RAZA AI account mein login karein.");
+  const response = await fetch("/api/router.js?handler=device-control&action=" + encodeURIComponent(action), {
+    method,
+    headers: { "Authorization": "Bearer " + session.access_token, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Device request failed.");
+  return data;
+}
+
+async function refreshRazaDevices() {
+  const list = document.getElementById("razaDeviceList");
+  const summary = document.getElementById("razaLocalDeviceSummary");
+  const updated = document.getElementById("razaDeviceUpdated");
+  const button = document.getElementById("refreshRazaDevices");
+  if (!list || !window.razaSupabase?.auth) return;
+  if (button) button.disabled = true;
+  try {
+    const result = await razaDeviceApi("list");
+    const devices = Array.isArray(result.devices) ? result.devices : [];
+    const active = devices.filter(device => device.status === "active");
+    summary.textContent = active.length + " active device(s)";
+    list.replaceChildren();
+    if (!devices.length) {
+      const empty = document.createElement("div");
+      empty.className = "activity-empty";
+      empty.textContent = "Abhi koi Windows device pair nahi hua.";
+      list.append(empty);
+    } else {
+      devices.forEach(device => {
+        const item = document.createElement("div");
+        item.className = "activity-empty";
+        item.style.margin = "9px 0";
+        const details = document.createElement("div");
+        details.style.minWidth = "0";
+        const name = document.createElement("strong");
+        name.textContent = device.device_name || "Windows device";
+        const state = document.createElement("span");
+        state.textContent = device.status === "active" ? "Active • " + (device.last_seen_at ? "Last seen " + new Date(device.last_seen_at).toLocaleString() : "Not connected yet") : "Revoked";
+        const caps = document.createElement("span");
+        caps.textContent = "Permissions: " + (Array.isArray(device.capabilities) ? device.capabilities.join(", ") : "none");
+        details.append(name, state, caps);
+        item.append(details);
+        if (device.status === "active") {
+          const revoke = document.createElement("button");
+          revoke.className = "btn btn-secondary btn-small";
+          revoke.type = "button";
+          revoke.textContent = "Revoke access";
+          revoke.addEventListener("click", async () => {
+            if (!confirm("Is Windows device ki RAZA TECH AI access band kar dein?")) return;
+            revoke.disabled = true;
+            try {
+              await razaDeviceApi("revoke", "POST", { device_id: device.id });
+              await refreshRazaDevices();
+            } catch (error) {
+              alert("Access revoke nahi hui: " + error.message);
+              revoke.disabled = false;
+            }
+          });
+          item.append(revoke);
+        }
+        list.append(item);
+      });
+    }
+    updated.textContent = "Last checked: " + new Date().toLocaleTimeString();
+  } catch (error) {
+    summary.textContent = "Device list unavailable";
+    list.textContent = "Device list load nahi hui: " + error.message;
+    updated.textContent = "Login aur connection check karein.";
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const button = document.getElementById("refreshRazaDevices");
+  if (button) button.addEventListener("click", refreshRazaDevices);
+  refreshRazaDevices();
+  window.setInterval(refreshRazaDevices, 60000);
 });
 </script>
 
