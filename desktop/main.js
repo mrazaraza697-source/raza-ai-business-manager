@@ -1,4 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, desktopCapturer, screen } from "electron";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+const execFileAsync = promisify(execFile);
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
@@ -11,7 +14,15 @@ let mainWindow;
 let authSession = null;
 
 function isTrustedSender(event) {
-  return event.senderFrame?.url?.startsWith("file://") === true;
+  return event.sender === mainWindow?.webContents && event.senderFrame?.url?.startsWith("file://") === true;
+}
+
+async function readActiveWindowInfo() {
+  if (process.platform !== "win32") return { title: "", process: "", pid: null, platform: process.platform };
+  const script = "$signature = @\"\nusing System;\nusing System.Text;\nusing System.Runtime.InteropServices;\npublic static class RazaForegroundWindow {\n[DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();\n[DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);\n[DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);\n}\n\"@\nAdd-Type -TypeDefinition $signature\n$handle = [RazaForegroundWindow]::GetForegroundWindow()\n$buffer = New-Object System.Text.StringBuilder 1024\n[void][RazaForegroundWindow]::GetWindowText($handle, $buffer, $buffer.Capacity)\n$processId = [uint32]0\n[void][RazaForegroundWindow]::GetWindowThreadProcessId($handle, [ref]$processId)\n$proc = Get-Process -Id $processId -ErrorAction SilentlyContinue\n$procName = \"\"\nif ($proc) { $procName = $proc.ProcessName }\n[pscustomobject]@{ title=$buffer.ToString(); process=$procName; pid=$processId } | ConvertTo-Json -Compress";
+  const result = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 5000, maxBuffer: 65536 });
+  const info = JSON.parse(result.stdout.trim());
+  return { title: String(info.title || "").slice(0, 500), process: String(info.process || "").slice(0, 120), pid: Number(info.pid) || null, platform: "win32" };
 }
 
 function registerSafeHandlers() {
@@ -64,6 +75,16 @@ function registerSafeHandlers() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.text) throw new Error(data.error || "AI response nahi mil saka.");
     return data.text;
+  });
+
+  ipcMain.handle("raza:screen-snapshot", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    const activeWindow = await readActiveWindowInfo();
+    const display = screen.getPrimaryDisplay();
+    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1600, height: 1000 }, fetchWindowIcons: false });
+    const source = sources.find(item => item.display_id === String(display.id)) || sources[0];
+    if (!source || source.thumbnail.isEmpty()) throw new Error("Screen snapshot capture nahi ho saka.");
+    return { capturedAt: new Date().toISOString(), activeWindow, display: { id: display.id, width: display.size.width, height: display.size.height, scaleFactor: display.scaleFactor }, imageDataUrl: source.thumbnail.toDataURL() };
   });
 
   ipcMain.handle("raza:choose-folder", async (event) => {
