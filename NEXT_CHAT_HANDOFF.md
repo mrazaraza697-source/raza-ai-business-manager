@@ -71,3 +71,28 @@ Read this file from the GitHub repository before proposing work. Then inspect th
 - `api/agent-gemini.js` authenticates worker requests with the service-role key and requires `GEMINI_API_KEY`; it proxies plan generation only.
 - The expected desktop source paths `raza-desktop/desktop/main.js`, `preload.cjs`, `renderer.js`, and `package.json` were not found on the GitHub default branch. Desktop prototype progress exists in prior owner-machine work; locate the actual branch/repository/path before editing it. Do not assume these files are in main.
 - Next concrete code task: inspect remaining router/auth middleware and database migrations for ownership/RLS conventions, then design a persistent recurring schedule table + scheduler execution path with timezone, idempotency, audit history, pause/resume, and approval boundaries. Implement and test incrementally; do not treat the existing text-only scheduler as a completed automation engine.
+
+
+## Owner's clarified autonomy requirement (2026-12-17)
+The owner explicitly wants RAZA TECH AI to behave as a general-purpose laptop-and-business agent: understand natural-language intent, infer reasonable next steps, inspect context, identify work/problems proactively, plan, execute permitted tasks across the Windows laptop and business services, verify outcomes, recover from errors, and report. It should not require the owner to specify every small step. Treat this as the product's central requirement, not a request for a new separate project. Build one continuous agent identity shared by laptop and mobile.
+
+## Additional implementation audit (2026-12-17)
+- api/router.js verifies Supabase Auth user tokens for normal routes, applies a per-user in-memory rate limiter, and has special unauthenticated callback/health/cron exceptions. The current only router cron exception is social-autopost?action=cron; no recurring agent-routine route is present.
+- lib/handlers/agent-control.js creates jobs with run_at, status='queued', requires_approval=true; listing is scoped by user_id; approve/reject operations also filter by owner. It is an authenticated owner-scoped control plane.
+- lib/handlers/scheduler.js is still a Gemini text-only content/activity calendar generator; it does not persist routines or schedule executions.
+- Live agent_jobs schema uses run_at (not scheduled_at), with status, plan, requires_approval, approved_at, attempts, last_error, started_at, completed_at, and ownership user_id. Existing RLS is enabled and owner-scoped for authenticated on both agent_jobs and tasks.
+- Live agent_jobs currently has one completed Gemini connection test. Its result means 3 internal tasks rows were created, not that the AI controlled the laptop or completed external business operations.
+- Active raza-agent-worker v10 is authenticated by x-raza-agent-secret read through raza_agent_worker_config. It checks due queued jobs every minute via existing pg_cron, claims rows by conditional status='queued' update, generates a restricted JSON plan via the Vercel Gemini proxy, and either sends it to awaiting_approval or creates idempotent tasks rows for an already approved plan. It does not execute laptop actions, social publishing, customer messages, or arbitrary integrations. Retry backoff is implemented for retryable failures.
+- GitHub branches include desktop-ai-chat, desktop-notes-reminders, desktop-prototype, and feature/desktop-autonomous-foundation. The guessed path raza-desktop/desktop/main.js did not resolve on feature/desktop-autonomous-foundation; do not assume desktop source path. Inspect branch root/tree or search paths before editing.
+
+## Architecture target for human-like autonomy
+1. Perception/context: authorized read-only connectors for laptop files/apps/browser, business records, calendar/email/social inboxes, and device status; explicit scope and least privilege.
+2. Reasoning/planning: intent understanding, context retrieval, estimation, prioritization, decomposition, uncertainty detection, and clarification only when genuinely necessary.
+3. Execution layer: permissioned tools for local laptop actions and approved cloud integrations; each action has a typed contract, scope, risk level, timeout, and rollback strategy where possible.
+4. Verification/recovery: check postconditions rather than trusting tool success; record evidence; retry idempotently; detect blocked/failed work and report accurately.
+5. Proactive routines: persistent schedules and event-driven monitoring with timezone, deduplication, run history, retries, pause/resume/stop, and notifications.
+6. Shared devices: one authenticated owner identity across Windows and mobile; local desktop bridge must be online for laptop control. Voice is an interface, not sufficient proof of identity for sensitive actions.
+7. Trust/safety: automatic low-risk reversible/internal actions within granted scope; explicit approval for external messages/posts, spending, purchases, destructive changes, security/account changes, and other consequential actions. Maintain audit trail and emergency stop.
+
+## Next concrete step after this audit
+Map all existing migrations/schema and the desktop foundation branch's actual file tree; then implement the first useful vertical slice: a persistent owner-scoped routine definition + due-run history and scheduler claim flow that can safely create internal tasks. Do not yet advertise general laptop control or full business autonomy. Before any schema change, confirm migration source/history and document RLS/grants; test claim idempotency and timezone calculations.
