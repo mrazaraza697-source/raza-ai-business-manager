@@ -22,8 +22,8 @@ The first device capability is only `filesystem.read_metadata`. This prototype d
 ## Run on Windows
 1. Install Node.js LTS.
 2. Open PowerShell in this `desktop` folder.
-3. Run `npm install`.
-4. Run `npm start`.
+3. Run `npm.cmd install` in PowerShell.
+4. Run `npm.cmd start` in PowerShell.
 
 The desktop package is separate from the root web application's package. Do not place Supabase service-role keys, Gemini API keys, or other server secrets in this app.
 
