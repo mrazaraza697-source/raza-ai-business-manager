@@ -58,8 +58,9 @@ Do not modify the latter two unless explicitly requested.
 ## Latest work on the branch
 - Added dark theme overrides as a separate `style#raza-dark-theme` block; original styles remain intact.
 - Added a Dashboard AI Job Activity card that reads the existing authenticated `agent-control?action=list` endpoint, displays up to five recent jobs, and refreshes every 30 seconds.
+- Added Approve/Reject controls for plans awaiting owner approval, reusing the existing confirmation and authenticated decision workflow.
 - The activity card explicitly distinguishes queued AI jobs from actual laptop/desktop activity; no local device pairing or OS control exists yet.
 - Vercel preview deployment for the latest dashboard activity commit is being generated; visual/browser QA is still pending because preview access may be SSO-protected.
 
 ## Next exact step
-Verify the latest preview deployment is READY, inspect the preview UI if access is available, fix any styling or runtime issues, then implement authenticated device pairing/heartbeat for the lightweight Windows companion agent. Keep the production domain unchanged until the preview is reviewed.
+Verify the newest preview deployment is READY, inspect the preview UI if access is available, fix any styling or runtime issues, then design authenticated device pairing/heartbeat for the lightweight Windows companion agent. Keep the production domain unchanged until the preview is reviewed.
