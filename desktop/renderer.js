@@ -160,3 +160,32 @@ if (captureScreenButton) captureScreenButton.addEventListener("click", async () 
   } catch (error) { $("screenStatus").textContent = error.message || "Screen capture failed."; }
   finally { captureScreenButton.disabled = false; }
 });
+async function refreshDevicePairStatus() {
+  const status = $("devicePairStatus");
+  if (!status || !window.razaDesktop?.deviceStatus) return;
+  $("refreshDeviceStatus").disabled = true;
+  try {
+    const result = await window.razaDesktop.deviceStatus();
+    if (!result.paired) status.textContent = "Not paired. Dashboard se one-time code generate karein.";
+    else if (result.revoked) status.textContent = "Device access revoke ho chuki hai. Dashboard se is device ko remove karke dobara pair karein.";
+    else status.textContent = (result.online ? "Connected" : "Paired but offline") + " · " + (result.deviceName || "Windows PC") + " · Permissions: " + (result.capabilities || []).join(", ");
+  } catch (error) { status.textContent = "Connection check failed: " + (error.message || "Unknown error"); }
+  finally { $("refreshDeviceStatus").disabled = false; }
+}
+$("pairDevice").addEventListener("click", async () => {
+  const button = $("pairDevice");
+  const code = $("pairingCode").value.trim();
+  const name = $("deviceName").value.trim();
+  const base = $("pairingApiBase").value.trim();
+  if (!code || !name || !base) { $("devicePairStatus").textContent = "Pairing code, device name aur server URL teeno enter karein."; return; }
+  button.disabled = true; $("devicePairStatus").textContent = "Secure pairing ho rahi hai...";
+  try {
+    const result = await window.razaDesktop.pairDevice(code, name, base);
+    $("pairingCode").value = "";
+    $("devicePairStatus").textContent = "Paired successfully · " + result.deviceName + " · Permissions: " + (result.capabilities || []).join(", ");
+    await refreshDevicePairStatus();
+  } catch (error) { $("devicePairStatus").textContent = "Pairing failed: " + (error.message || "Unknown error"); }
+  finally { button.disabled = false; }
+});
+$("refreshDeviceStatus").addEventListener("click", refreshDevicePairStatus);
+refreshDevicePairStatus();
