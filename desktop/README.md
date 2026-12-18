@@ -19,11 +19,15 @@ This Electron app is the local Windows companion for the existing RAZA AI BUSINE
 
 The first device capability is only `filesystem.read_metadata`. This prototype does not yet run remote file operations, shell commands, mouse/keyboard actions, or arbitrary scripts. Heartbeat currently reports status and does not execute a command queue.
 
-## Run on Windows
-1. Install Node.js LTS.
-2. Open PowerShell in this `desktop` folder.
-3. Run `npm.cmd install` in PowerShell.
-4. Run `npm.cmd start` in PowerShell.
+## Build and run on Windows
+A GitHub Actions workflow builds the Windows NSIS installer on a hosted Windows runner, so the user's low-memory laptop does not need to compile Electron.
+
+1. Open the repository's **Actions** tab.
+2. Open **Windows Companion Build** for branch `raza-tech-ai-unified-agent`.
+3. When both jobs succeed, download the `raza-tech-ai-windows-installer` artifact.
+4. Extract the artifact ZIP and run `RAZA-TECH-AI-Setup-0.2.1.exe`.
+
+For developer testing, install Node.js LTS, open PowerShell in this `desktop` folder, run `npm.cmd install`, then `npm.cmd start`.
 
 The desktop package is separate from the root web application's package. Do not place Supabase service-role keys, Gemini API keys, or other server secrets in this app.
 
