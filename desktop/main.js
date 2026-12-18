@@ -288,6 +288,11 @@ function createWindow() {
     title: "RAZA TECH AI — Desktop",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
+    const localAppUrl = new URL("file://" + path.join(__dirname, "index.html").replace(/\\\\/g, "/")).href;
+    if (targetUrl !== localAppUrl) event.preventDefault();
+  });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
 }
 app.whenReady().then(async () => { registerSafeHandlers(); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); setInterval(() => heartbeatPairedDevice().catch(() => {}), 60000); createWindow(); heartbeatPairedDevice().catch(() => {}); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
