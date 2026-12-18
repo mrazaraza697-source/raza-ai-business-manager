@@ -60,3 +60,14 @@ Read this file from the GitHub repository before proposing work. Then inspect th
 
 ## Copy-paste continuation prompt
 “ہم RAZA TECH AI / The Beauty Vault کے اسی موجودہ پروجیکٹ پر کام جاری رکھ رہے ہیں۔ پہلے GitHub repository میں NEXT_CHAT_HANDOFF.md پڑھو، اس میں درج verified state کو موجودہ Supabase/Vercel/GitHub state سے چیک کرو، مکمل شدہ کام دوبارہ مت کرو، اور اردو میں صرف اگلا عملی قدم شروع کرو۔ میرا اصل مقصد ایک ہی voice-enabled AI agent ہے جو میرے Windows laptop اور mobile سے محفوظ طریقے سے جڑ کر The Beauty Vault کے روزانہ، ہفتہ وار، ماہانہ اور social/business کام خود انجام دے اور نتائج رپورٹ کرے۔ ہر milestone کے بعد NEXT_CHAT_HANDOFF.md اپ ڈیٹ کرو۔”
+
+
+## Additional code audit verified on 2026-12-17
+- GitHub default-branch files inspected: `api/router.js`, `api/agent-gemini.js`, `lib/handlers/agent-control.js`, `lib/handlers/scheduler.js`, `lib/handlers/voice-auth.js`, and `lib/handlers/tasks.js`.
+- `api/router.js` imports agent-control, scheduler, voice-auth, Facebook auto-reply, social-autopost, WhatsApp, tasks, and other handlers.
+- `lib/handlers/agent-control.js` supports authenticated job creation, listing, approve, and reject. Created jobs default to `requires_approval: true`. This is a planning/approval flow, not general-purpose autonomous execution.
+- `lib/handlers/scheduler.js` currently asks Gemini to produce a suggested content/activity schedule as text. It does not persist recurring daily/weekly/monthly schedules or execute them.
+- `lib/handlers/voice-auth.js` contains owner voice enrollment/verification endpoints via Detectif, but requires `DETECTIF_API_KEY`; enrollment and live voice authorization are not verified as working.
+- `api/agent-gemini.js` authenticates worker requests with the service-role key and requires `GEMINI_API_KEY`; it proxies plan generation only.
+- The expected desktop source paths `raza-desktop/desktop/main.js`, `preload.cjs`, `renderer.js`, and `package.json` were not found on the GitHub default branch. Desktop prototype progress exists in prior owner-machine work; locate the actual branch/repository/path before editing it. Do not assume these files are in main.
+- Next concrete code task: inspect remaining router/auth middleware and database migrations for ownership/RLS conventions, then design a persistent recurring schedule table + scheduler execution path with timezone, idempotency, audit history, pause/resume, and approval boundaries. Implement and test incrementally; do not treat the existing text-only scheduler as a completed automation engine.
