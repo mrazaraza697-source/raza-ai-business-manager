@@ -122,3 +122,14 @@ Wait for Vercel's preview-deployment quota to reset, build a Preview for the lat
 
 ## Next exact step
 After Vercel's 24-hour deployment quota resets, deploy the latest isolated branch as Preview and run the hosted Windows Companion Build workflow. Inspect both build jobs and installer artifact. Then perform end-to-end pairing and revocation tests before enabling any local file commands.
+
+
+## Installer and preview verification update (2026-12-18)
+- Re-checked the canonical Vercel project: `raza-ai-business-manager`, project ID `prj_5Ilbkn7F80ZF9e4GU2eQnKncvcYM`, production domain `raza-ai-business-manager.vercel.app`.
+- Production remains READY on `main`, commit `544428a18c848944871765f46388e1df08d5d3e4`. No Production code or aliases were changed during this verification.
+- Confirmed the isolated branch Preview is READY at https://raza-ai-business-manager-aloq0gpkm-raza-technologies-ai.vercel.app/ for commit `8f985c6ce0fd462e843ecf2f1ef11f291fa2fb19`.
+- GitHub Actions for that commit: `Windows Companion Syntax Check` run `50291179879` SUCCESS; `Windows Companion Build` run `50291180550` SUCCESS. Both installer and syntax jobs completed successfully.
+- Verified installer artifact `raza-tech-ai-windows-installer`, artifact ID `17224178304`, ZIP size 102,015,681 bytes, SHA-256 `23d0bb1c052bcefc4599b80f7f9b363cc5232bbccb4b2b5c35a11b406d563a75`, expires 2027-01-01.
+- Downloaded the artifact into the working environment and verified the ZIP archive integrity/listing. It contains `RAZA-TECH-AI-Setup-0.2.1.exe` (102,014,417 bytes). This confirms the hosted build produced an installer; it does not prove the installer has been run or that pairing works on the user's Windows laptop.
+- Remaining user-device validation: install the signed-off per-user installer, launch the companion, generate a one-time pairing code in the signed-in Dashboard, pair the device, and verify heartbeat/online status and owner-side revocation. Do not enable filesystem writes, shell commands, mouse or keyboard control until this test passes.
+- Current next exact step: user downloads and runs the Windows installer on the target laptop; then perform the one-time Dashboard pairing and verify device heartbeat. Keep Production unchanged.
