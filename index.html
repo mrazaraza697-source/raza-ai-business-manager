@@ -78,6 +78,55 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
 
   console.log("RAZA AI: Supabase connection initialized.");
 </script>
+
+<style id="raza-dark-theme">
+  :root {
+    color-scheme: dark;
+    --ink:#f2f0e8; --muted:#a6aa9f; --line:#29342d; --surface:#111813; --canvas:#080d0a;
+    --brand:#d6b45c; --brand-dark:#b8953e; --brand-soft:#292719; --mint:#172b20; --mint-ink:#a9d7b5;
+    --shadow:0 14px 34px rgba(0,0,0,.24);
+  }
+  body{background:var(--canvas);color:var(--ink)}
+  .sidebar{background:#0c120e;border-color:#253128}
+  .brand-mark{background:linear-gradient(140deg,#d6b45c,#96752d);color:#10130e;box-shadow:0 7px 18px #d6b45c24}
+  .nav-label,.breadcrumb,.footer-note{color:#929b90}
+  .nav button{color:#b7beb4}
+  .nav button:hover{background:#1b251e;color:#f5f1e4}
+  .nav button.active{background:#2b281b;color:#e2c36f}
+  .plan-card{background:#121b15;border-color:var(--line)}
+  .account{border-color:var(--line)}
+  .account-avatar,.stat-icon{background:#292719;color:#e2c36f}
+  .topbar{background:rgba(10,16,12,.94);border-color:var(--line)}
+  .menu-toggle{background:#111813;border-color:var(--line);color:var(--ink)}
+  .status-pill{background:#14251a;border-color:#294a34;color:#a9d7b5}
+  .card,.quick-action{background:#111813;border-color:var(--line);color:var(--ink)}
+  .quick-action:hover{background:#17221a;border-color:#76632f}
+  .activity-empty{background:#101811;border-color:#354337}
+  .field label{color:#d0d1c7}
+  .field input,.field textarea,.field select{background:#0b120d;border-color:#344238;color:var(--ink)}
+  .field input::placeholder,.field textarea::placeholder{color:#778277}
+  .field input:focus,.field textarea:focus,.field select:focus{border-color:#b99a4e;box-shadow:0 0 0 3px #d6b45c20}
+  .btn{background:#d6b45c;color:#17170f}
+  .btn:hover{background:#e5c873;color:#15160f}
+  .btn-secondary{background:#17211a;border-color:#354238;color:#e1e4d9}
+  .btn-secondary:hover{background:#222e24;color:#f2dfaa}
+  .welcome-card{background:linear-gradient(115deg,#10251a,#25432d 62%,#79602c);color:#fff}
+  .welcome-kicker{color:#e6d49d}
+  .welcome-card p{color:#e0e8dd}
+  .welcome-card .btn{background:#e0c16d;color:#17170f;border-color:#f1dda0}
+  .quick-action small,.activity-empty span,.card-description,.hint,.page-subtitle,.stat-note{color:var(--muted)}
+  .output-box{background:#0b120d;border-color:#2a372e;color:#c7d0c5}
+  .output-box:not(:empty){color:#e7e8df}
+  .notice{background:#2a2111;border-color:#68522b;color:#e8c77b}
+  .settings-preview{background:linear-gradient(145deg,#10251a,#38502d 65%,#8a6b2e)}
+  .settings-preview .eyebrow{color:#e8d49b}
+  #settingsOutput{color:#a9d7b5}
+  .empty-icon{background:#1a3021;color:#a9d7b5}
+  a{color:#e2c36f}
+  ::selection{background:#66552a;color:#fff}
+  @media(max-width:760px){.sidebar{background:#0c120e;box-shadow:18px 0 40px #0008}}
+</style>
+
 </head>
 <body>
   <aside class="sidebar" aria-label="Main sidebar">
