@@ -6,6 +6,7 @@ import automation from "../lib/handlers/automation.js";
 import content from "../lib/handlers/content.js";
 import customerSupport from "../lib/handlers/customer-support.js";
 import database from "../lib/handlers/database.js";
+import deviceControl from "../lib/handlers/device-control.js";
 import email from "../lib/handlers/email.js";
 import facebookOAuth from "../lib/handlers/facebook-oauth.js";
 import facebookAutoReply from "../lib/handlers/facebook-auto-reply.js";
@@ -47,7 +48,7 @@ function rateLimitUser(userId) {
 
 const handlers = {
   advertisement, "agent-control": agentControl, analytics, assistant, automation, content,
-  "customer-support": customerSupport, database, email,
+  "customer-support": customerSupport, database, "device-control": deviceControl, email,
   "facebook-oauth": facebookOAuth, "facebook-auto-reply": facebookAutoReply, health, integrations,
   notifications, products, reports, scheduler, seo, "voice-auth": voiceAuth,
   "social-media": socialMedia, "social-autopost": socialAutopost, strategy, tasks, video, whatsapp,
@@ -108,6 +109,12 @@ export default async function handler(req, res) {
     if (name === "health" || name === "whatsapp-webhook") return await selectedHandler(req, res);
     // Vercel Cron job authenticates itself with CRON_SECRET inside the handler.
     if (name === "social-autopost" && String(req.query.action || "") === "cron" && req.method === "GET") return await selectedHandler(req, res);
+    // Pair exchange and device heartbeat use their own one-time/device credentials.
+    // Every dashboard-side device action still requires a normal Supabase user session.
+    const deviceAction = name === "device-control" ? String(req.query.action || "") : "";
+    const deviceAuthenticatedAction = ["pair-exchange", "heartbeat"].includes(deviceAction);
+    if (deviceAuthenticatedAction) return await selectedHandler(req, res);
+
     const user = await verifyUser(req);
     if (!user || !user.id) return res.status(401).json({ error: "Unauthorized. Please login again." });
     if (!rateLimitUser(user.id)) {
