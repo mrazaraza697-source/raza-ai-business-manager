@@ -119,3 +119,10 @@ G. Speech interaction should be continuous hands-free only with clear wake/stop 
 
 ## Next coding step
 On `desktop-notes-reminders`, implement a small first vertical slice in this order: (1) deterministic voice selection and Urdu recognition locale with graceful fallback/status; (2) a local screen snapshot + active-window metadata API behind secure IPC; (3) safe mouse click/type/scroll tools with a hard emergency stop and screenshot verification. Keep file operations read-only initially. Before enabling click-anywhere, add an explicit user-started control mode and visible pause/stop. Test against actual Windows desktop; do not claim local mouse/voice behavior is verified from GitHub source alone.
+
+
+## Desktop voice code change (2026-12-17)
+- Updated `desktop/renderer.js` on branch `desktop-notes-reminders`, commit `9af7a867755713127b3fb98e98c75cb026d91532`.
+- Speech recognition locale now defaults to `ur-PK` rather than `en-GB`.
+- Speech synthesis now chooses one deterministic installed voice: previously saved voice name if still installed, otherwise sorted Urdu voice, otherwise sorted en-GB, otherwise sorted first available voice. It persists the chosen voice name in localStorage, sets explicit utterance voice/lang/rate/pitch, and reports if an Urdu voice is not installed.
+- This is a code change only; it has NOT been tested on the owner's Windows PC. Actual available Windows voices vary by installed language packs and Electron runtime. Need owner to pull branch and run test before claiming spoken Urdu works. If no Urdu voice is present, install a consistent Urdu speech voice or integrate a reliable TTS provider; current fallback is stable but may not pronounce Urdu naturally.
