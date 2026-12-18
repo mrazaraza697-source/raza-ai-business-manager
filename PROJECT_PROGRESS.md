@@ -106,3 +106,19 @@ Wait for Vercel's preview-deployment quota to reset, build a Preview for the lat
 - Unified branch head: `6d3a39396f239d18761942380f5c9c7b00343e63`.
 - Final hardening in this continuation: bounded the in-memory rate-limit maps and updated Windows PowerShell instructions to use `npm.cmd`.
 - Vercel still has no Preview deployment newer than `eb70753bf8f0665118ecfbeb27708009b005ef87`; the later router, dashboard, desktop, and pairing changes are present in GitHub only until the deployment quota resets.
+
+## Installer preparation and endpoint hardening (2026-12-18)
+- Fixed the device API route path in both Dashboard and Windows companion: Vercel's canonical route is `/api/router?handler=device-control`, not `/api/router.js`.
+- Added an owner-level pairing-code request rate limit (5 per 10 minutes) in addition to the one-time exchange and heartbeat limits.
+- Added Electron package `type: module` (required by the existing `import` syntax in `desktop/main.js`).
+- Added Windows NSIS installer configuration using Electron Builder. Installer is per-user (no admin required by default), allows install directory selection, and creates shortcuts.
+- Added `.github/workflows/windows-companion-build.yml`: hosted Windows runner builds the installer and uploads a 14-day artifact; Ubuntu job checks JavaScript syntax.
+- Hardened the desktop window by denying new windows and blocking navigation away from its local HTML file.
+- Updated desktop README with the hosted installer download procedure.
+- Latest branch head: `8f985c6ce0fd462e843ecf2f1ef11f291fa2fb19`.
+- Latest Preview deployment remains old commit `eb70753bf8f0665118ecfbeb27708009b005ef87`; new pairing/desktop code is not live yet.
+- Attempted a new Preview deployment for the latest branch head. Vercel returned HTTP 402 `api-deployments-free-per-day` with `retryAfter=86400` (over 100 deployments in the daily quota). No deployment was created and Production remains unchanged.
+- GitHub Actions workflow run has not yet been observed through the connected GitHub run query; installer artifact is therefore not yet verified or downloadable.
+
+## Next exact step
+After Vercel's 24-hour deployment quota resets, deploy the latest isolated branch as Preview and run the hosted Windows Companion Build workflow. Inspect both build jobs and installer artifact. Then perform end-to-end pairing and revocation tests before enabling any local file commands.
