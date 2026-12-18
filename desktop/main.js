@@ -180,8 +180,11 @@ async function registerWorkspaceHandlers() {
   ipcMain.handle("raza:reminder-add", async (event, title, dueAt) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     title = cleanText(title, 160);
-    const due = new Date(dueAt);
-    if (!title || !Number.isFinite(due.getTime()) || due.getTime() <= Date.now()) throw new Error("Reminder ka title aur future date/time enter karein.");
+    if (!title) throw new Error("Reminder ka title enter karein.");
+    const dueTimestamp = typeof dueAt === "number" ? dueAt : Date.parse(String(dueAt || ""));
+    if (!Number.isFinite(dueTimestamp)) throw new Error("Reminder ki date aur time valid nahi.");
+    if (dueTimestamp <= Date.now()) throw new Error("Reminder ka waqt future mein hona chahiye. Current date/time ke baad ka waqt select karein.");
+    const due = new Date(dueTimestamp);
     const data = await readWorkspace();
     data.reminders.unshift({ id: crypto.randomUUID(), title, dueAt: due.toISOString(), done: false, notified: false, createdAt: new Date().toISOString() });
     data.reminders = data.reminders.slice(0, 300);
