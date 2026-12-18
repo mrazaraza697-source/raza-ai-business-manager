@@ -1,0 +1,13 @@
+{
+  "name": "raza-tech-ai-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Safe Windows desktop prototype for RAZA TECH AI",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^39.2.7"
+  }
+}
