@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, desktopCapturer, screen } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, desktopCapturer, screen, safeStorage } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
@@ -10,8 +10,41 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
 const API_URL = "https://raza-ai-business-manager.vercel.app/api/router?handler=assistant";
+const DEVICE_API_DEFAULT = "https://raza-ai-business-manager.vercel.app";
 let mainWindow;
 let authSession = null;
+
+const deviceCredentialFile = () => path.join(app.getPath("userData"), "device-credential.bin");
+function validateDeviceApiBase(value) {
+  const url = new URL(String(value || DEVICE_API_DEFAULT).trim());
+  const host = url.hostname.toLowerCase();
+  const allowed = host === "raza-ai-business-manager.vercel.app" ||
+    (host.startsWith("raza-ai-business-manager-") && host.endsWith("-raza-technologies-ai.vercel.app"));
+  if (url.protocol !== "https:" || !allowed || url.username || url.password) throw new Error("Sirf RAZA AI ka verified HTTPS Vercel domain use karein.");
+  return url.origin;
+}
+async function saveDeviceCredential(record) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure credential storage available nahi hai.");
+  const encrypted = safeStorage.encryptString(JSON.stringify(record)).toString("base64");
+  await mkdir(app.getPath("userData"), { recursive: true });
+  await writeFile(deviceCredentialFile(), encrypted, { encoding: "utf8", mode: 0o600 });
+}
+async function readDeviceCredential() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    const encoded = await readFile(deviceCredentialFile(), "utf8");
+    return JSON.parse(safeStorage.decryptString(Buffer.from(encoded, "base64")));
+  } catch { return null; }
+}
+async function heartbeatPairedDevice() {
+  const record = await readDeviceCredential();
+  if (!record?.deviceToken || !record?.deviceId || !record?.apiBaseUrl) return { paired: false };
+  const endpoint = new URL("/api/router.js?handler=device-control&action=heartbeat", record.apiBaseUrl);
+  const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken }, body: JSON.stringify({ agent_version: app.getVersion() }) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, message: data.error || "Heartbeat failed." };
+  return { paired: true, online: true, deviceId: data.device_id, capabilities: data.capabilities || [] };
+}
 
 function isTrustedSender(event) {
   return event.sender === mainWindow?.webContents && event.senderFrame?.url?.startsWith("file://") === true;
