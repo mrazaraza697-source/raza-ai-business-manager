@@ -9,8 +9,8 @@ Connect the existing RAZA AI BUSINESS MANAGER web dashboard to one explicitly pa
 - The current API router authenticates browser requests with Supabase Auth and routes them to server handlers.
 - `lib/handlers/agent-control.js` manages user-owned AI job records and approvals. It is not a Windows device transport.
 - The current Supabase project is active. Its public schema contains `agent_jobs`, but no device registry or pairing-code table yet.
-- The canonical repository tree does not contain a `raza-desktop/` or Electron desktop app folder. A local prototype was mentioned in earlier work, but it is not available in this repository branch to safely merge yet.
-- No database schema or production deployment was changed as part of this design audit.
+- At the start of the audit, the canonical branch did not contain the Electron app. The existing source was recovered from `desktop-notes-reminders` and copied into this isolated branch under `desktop/`.
+- The additive device tables were subsequently applied to the active Supabase project and verified. No Production Vercel deployment or alias was changed.
 
 ## Proposed connection flow
 1. The signed-in dashboard requests a short-lived pairing challenge from the authenticated server.
@@ -34,26 +34,26 @@ Connect the existing RAZA AI BUSINESS MANAGER web dashboard to one explicitly pa
 - Provide a local emergency pause/stop switch and a server-side device revoke action.
 - Do not place Supabase service-role/secret keys, Gemini keys, or other server secrets in the companion or browser.
 
-## Planned API surface (not implemented yet)
-- `POST /api/router?handler=device-control&action=pair-request` — authenticated dashboard creates a pairing challenge.
-- `POST /api/router?handler=device-control&action=pair-exchange` — companion consumes a one-time code and receives a device credential.
+## API surface (implemented on the isolated app branch)
+- `POST /api/router?handler=device-control&action=pair-request` — authenticated dashboard creates a five-minute one-time pairing challenge.
+- `POST /api/router?handler=device-control&action=pair-exchange` — companion consumes the code once and receives a device credential.
 - `POST /api/router?handler=device-control&action=heartbeat` — device authenticates and reports health/capabilities.
-- `POST /api/router?handler=device-control&action=poll` — device fetches only approved, allowlisted commands.
-- `POST /api/router?handler=device-control&action=result` — device reports bounded result metadata.
-- `POST /api/router?handler=device-control&action=revoke` — authenticated owner revokes a paired device.
+- `GET /api/router?handler=device-control&action=list` — authenticated owner lists paired devices.
+- `POST /api/router?handler=device-control&action=revoke` — authenticated owner revokes a device.
+- Command polling and result submission are intentionally not implemented; heartbeat currently returns an empty command list.
 
-## Data model to review before migration
-- `agent_devices`: device id, owner user id, display name, credential hash, status, granted capabilities, created/last-seen/revoked timestamps, agent version.
-- `agent_pairing_codes`: challenge hash, owner user id, expiry, consumed timestamp, attempt counter, created timestamp.
+## Data model applied and verified
+- `agent_devices`: device id, owner user id, display name, credential hash, status, granted capabilities, created/last-seen/revoked timestamps, agent version. Applied in migration `create_raza_agent_device_pairing`.
+- `agent_pairing_codes`: challenge hash, owner user id, expiry, consumed timestamp, created timestamp. Applied in the same migration.
+- Both tables have RLS enabled, no anon/authenticated policies, and explicit service_role grants. Read-only verification confirmed no anon/authenticated SELECT privilege.
 - A separate command/receipt queue may be needed later. Do not overload `agent_jobs` until the relationship between business jobs and local device operations is designed and tested.
 
 All exposed tables must have explicit grants and RLS. Prefer service-side access through the existing authenticated router and server-only secret key; never expose privileged keys. Supabase's current Data API behavior requires explicit grants for newly created tables in projects with automatic exposure disabled.
 
 ## Next implementation sequence
-1. Confirm whether the user's local Electron prototype can be safely synced into this repository (do not overwrite local work).
-2. Review the existing migration files and RLS conventions.
-3. Prepare and review the device schema migration and server handler on the isolated app branch.
-4. Test pairing, replay rejection, expiry, cross-user isolation, credential rotation, revocation, rate limits, and device offline behavior.
-5. Build a lightweight Windows installer with read-only mode as the initial default.
-6. Add the dashboard pairing/status panel, then test on a Preview deployment.
-7. Only consider Production after owner review and successful tests.
+1. Build the latest isolated branch into a Vercel Preview after the daily deployment quota resets.
+2. Test dashboard code generation, one-time exchange, expiry/replay rejection, cross-user isolation, heartbeat, and revocation.
+3. Test Windows DPAPI-backed credential persistence and offline/revoked states on the user's laptop.
+4. Build a lightweight Windows installer with read-only mode as the initial default.
+5. Test read-only file search, notes, reminders, and manual screen capture on the laptop.
+6. Only consider Production after owner review and successful tests.
