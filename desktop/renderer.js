@@ -2,6 +2,43 @@ const $ = (id) => document.getElementById(id);
 let selectedFolder = null, loggedIn = false, voiceReplies = true, voiceListening = false, conversation = [];
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
+const PREFERRED_SPEECH_LANG = "ur-PK";
+let selectedSpeechVoice = null;
+let speechVoiceStatus = "Voice engine is loading.";
+function loadStableSpeechVoice() {
+  if (!("speechSynthesis" in window)) { speechVoiceStatus = "Speech output is unavailable on this PC."; return; }
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (!voices.length) { speechVoiceStatus = "Windows speech voices are still loading."; return; }
+  const savedName = localStorage.getItem("razaSpeechVoiceName");
+  const savedVoice = savedName ? voices.find(v => v.name === savedName) : null;
+  const urduVoices = voices.filter(v => /^ur(-|_)/i.test(v.lang)).sort((a,b) => a.name.localeCompare(b.name));
+  const englishVoices = voices.filter(v => /^en-GB$/i.test(v.lang)).sort((a,b) => a.name.localeCompare(b.name));
+  selectedSpeechVoice = savedVoice || urduVoices[0] || englishVoices[0] || voices.slice().sort((a,b) => a.name.localeCompare(b.name))[0];
+  if (selectedSpeechVoice) {
+    localStorage.setItem("razaSpeechVoiceName", selectedSpeechVoice.name);
+    speechVoiceStatus = /^ur(-|_)/i.test(selectedSpeechVoice.lang)
+      ? "Fixed Urdu voice: " + selectedSpeechVoice.name
+      : "Fixed voice: " + selectedSpeechVoice.name + " (" + selectedSpeechVoice.lang + "). Urdu voice is not installed; add an Urdu Windows speech voice for natural Urdu.";
+  }
+}
+if ("speechSynthesis" in window) {
+  loadStableSpeechVoice();
+  window.speechSynthesis.addEventListener?.("voiceschanged", loadStableSpeechVoice);
+}
+function speakReply(text) {
+  if (!voiceReplies || !("speechSynthesis" in window)) return;
+  loadStableSpeechVoice();
+  if (!selectedSpeechVoice) { $("chatStatus").textContent = speechVoiceStatus; return; }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.voice = selectedSpeechVoice;
+  utterance.lang = selectedSpeechVoice.lang || PREFERRED_SPEECH_LANG;
+  utterance.rate = 0.94;
+  utterance.pitch = 1;
+  utterance.onstart = () => { $("chatStatus").textContent = speechVoiceStatus; };
+  utterance.onerror = () => { $("chatStatus").textContent = "Voice playback failed. " + speechVoiceStatus; };
+  window.speechSynthesis.speak(utterance);
+}
 document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => {
   document.querySelectorAll("section").forEach(section => section.classList.toggle("active", section.id === button.dataset.tab));
 }));
@@ -16,11 +53,11 @@ $("login").addEventListener("click", async () => {
 });
 $("logout").addEventListener("click",async()=>{await window.razaDesktop.logout();loggedIn=false;$("loginPanel").hidden=false;$("chatPanel").hidden=true;$("password").value="";$("chatStatus").textContent="Logged out.";$("chatLog").replaceChildren();});
 async function sendMessage(){const message=$("message").value.trim();if(!message||!loggedIn)return; $("message").value="";addBubble(message,"user");$("send").disabled=true;$("chatStatus").textContent="RAZA TECH AI jawab tayyar kar raha hai...";
-try{conversation.push({role:"user",content:message}); conversation=conversation.slice(-20); const answer=await window.razaDesktop.askAI(conversation);conversation.push({role:"assistant",content:answer});conversation=conversation.slice(-20);addBubble(answer,"ai");if(voiceReplies&&"speechSynthesis" in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(answer));}$("chatStatus").textContent="Ready.";}catch(error){$("chatStatus").textContent=error.message||"AI request failed.";addBubble("Error: "+$("chatStatus").textContent,"ai");}finally{$("send").disabled=false;}}
+try{conversation.push({role:"user",content:message}); conversation=conversation.slice(-20); const answer=await window.razaDesktop.askAI(conversation);conversation.push({role:"assistant",content:answer});conversation=conversation.slice(-20);addBubble(answer,"ai");speakReply(answer);$("chatStatus").textContent="Ready.";}catch(error){$("chatStatus").textContent=error.message||"AI request failed.";addBubble("Error: "+$("chatStatus").textContent,"ai");}finally{$("send").disabled=false;}}
 $("send").addEventListener("click",sendMessage);$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
 $("voiceToggle").addEventListener("click",()=>{voiceReplies=!voiceReplies;$("voiceToggle").textContent="Voice replies: "+(voiceReplies?"ON":"OFF");if(!voiceReplies&&"speechSynthesis" in window)speechSynthesis.cancel();});
 $("clearChat").addEventListener("click",()=>{conversation=[];$("chatLog").replaceChildren();if("speechSynthesis" in window)speechSynthesis.cancel();addBubble("Nayi conversation shuru. Bataiye, kya kaam karna hai?","ai");});
-if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang="en-GB";recognition.continuous=false;recognition.interimResults=false;recognition.onresult=e=>{$("message").value=( $("message").value+" "+e.results[e.results.length-1][0].transcript).trim();sendMessage();};recognition.onerror=e=>{$("chatStatus").textContent="Voice error: "+e.error;voiceListening=false;$("mic").textContent="🎙 Start speaking";};recognition.onend=()=>{voiceListening=false;$("mic").textContent="🎙 Start speaking";};$("mic").addEventListener("click",()=>{if(voiceListening){recognition.stop();return;}try{recognition.start();voiceListening=true;$("mic").textContent="Stop listening";$("chatStatus").textContent="Sun raha hoon...";}catch(error){$("chatStatus").textContent="Microphone start nahi hua.";}});}else{$("mic").disabled=true;$("mic").textContent="Voice unavailable in this runtime";}
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang=PREFERRED_SPEECH_LANG;recognition.continuous=false;recognition.interimResults=false;recognition.onresult=e=>{$("message").value=( $("message").value+" "+e.results[e.results.length-1][0].transcript).trim();sendMessage();};recognition.onerror=e=>{$("chatStatus").textContent="Voice error: "+e.error;voiceListening=false;$("mic").textContent="🎙 Start speaking";};recognition.onend=()=>{voiceListening=false;$("mic").textContent="🎙 Start speaking";};$("mic").addEventListener("click",()=>{if(voiceListening){recognition.stop();return;}try{recognition.start();voiceListening=true;$("mic").textContent="Stop listening";$("chatStatus").textContent="Sun raha hoon...";}catch(error){$("chatStatus").textContent="Microphone start nahi hua.";}});}else{$("mic").disabled=true;$("mic").textContent="Voice unavailable in this runtime";}
 $("choose").addEventListener("click",async()=>{try{const folder=await window.razaDesktop.chooseFolder();if(!folder)return;selectedFolder=folder;$("folder").textContent=folder;$("status").textContent="Folder selected. Enter a name to search.";$("results").replaceChildren();}catch(error){$("status").textContent=error.message;}});
 async function runSearch(){if(!selectedFolder){$("status").textContent="Please choose a folder first.";return;}const query=$("query").value.trim();if(!query){$("status").textContent="Enter a file or folder name.";return;}$("search").disabled=true;$("status").textContent="Searching...";$("results").replaceChildren();try{const results=await window.razaDesktop.searchFiles(selectedFolder,query);for(const item of results){const li=document.createElement("li"),title=document.createElement("strong"),loc=document.createElement("span");title.textContent=item.type+": "+item.name;loc.textContent=item.path;li.append(title,loc);$("results").append(li);} $("status").textContent=results.length?results.length+" result(s) found.":"No matching names found.";}catch(error){$("status").textContent=error.message;}finally{$("search").disabled=false;}}
 $("search").addEventListener("click",runSearch);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")runSearch();});
