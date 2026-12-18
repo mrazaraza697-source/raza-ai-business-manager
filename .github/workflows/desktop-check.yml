@@ -1,0 +1,26 @@
+name: Windows Companion Syntax Check
+
+on:
+  push:
+    branches:
+      - raza-tech-ai-unified-agent
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-check.yml"
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          node --check desktop/main.js
+          node --check desktop/preload.cjs
+          node --check desktop/renderer.js
