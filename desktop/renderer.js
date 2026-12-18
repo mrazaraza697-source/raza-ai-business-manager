@@ -132,3 +132,20 @@ $("addReminder").addEventListener("click", async () => {
   finally { $("addReminder").disabled = false; }
 });
 loadWorkspace();
+
+// Screen awareness: explicit, on-demand local capture only. No image is uploaded to the AI service.
+const captureScreenButton = $("captureScreen");
+if (captureScreenButton) captureScreenButton.addEventListener("click", async () => {
+  captureScreenButton.disabled = true;
+  $("screenStatus").textContent = "Current screen capture ho rahi hai...";
+  try {
+    const snapshot = await window.razaDesktop.captureScreen();
+    $("screenPreview").src = snapshot.imageDataUrl;
+    $("screenPreview").style.display = "block";
+    const active = snapshot.activeWindow || {};
+    $("activeWindowInfo").textContent = "Active window: " + (active.title || "Title unavailable") + " · App: " + (active.process || "Unknown") + " · PID: " + (active.pid ?? "N/A");
+    $("screenCapturedAt").textContent = "Captured: " + new Date(snapshot.capturedAt).toLocaleString() + " · Display: " + snapshot.display.width + " × " + snapshot.display.height;
+    $("screenStatus").textContent = "Snapshot local preview mein dikh raha hai. AI ko upload nahi kiya gaya.";
+  } catch (error) { $("screenStatus").textContent = error.message || "Screen capture failed."; }
+  finally { captureScreenButton.disabled = false; }
+});
