@@ -37,6 +37,7 @@ Do not modify the latter two unless explicitly requested.
 - [ ] Audit current dashboard pages and preserve all existing features.
 - [x] Add cohesive dark black / gold / dark-green dashboard theme CSS on the working branch (visual QA still pending).
 - [x] Add dashboard live AI job activity panel using the existing authenticated agent-control list endpoint (browser QA pending).
+- [x] Add dashboard Approve/Reject controls for jobs awaiting approval, with explicit confirmation and the existing authenticated endpoint.
 - [ ] Design authenticated device pairing and heartbeat for a lightweight Windows companion agent.
 - [ ] Add read-only local file/folder discovery first.
 - [ ] Add permission-gated file opening and safe desktop actions.
@@ -60,7 +61,7 @@ Do not modify the latter two unless explicitly requested.
 - Added a Dashboard AI Job Activity card that reads the existing authenticated `agent-control?action=list` endpoint, displays up to five recent jobs, and refreshes every 30 seconds.
 - Added Approve/Reject controls for plans awaiting owner approval, reusing the existing confirmation and authenticated decision workflow.
 - The activity card explicitly distinguishes queued AI jobs from actual laptop/desktop activity; no local device pairing or OS control exists yet.
-- Vercel preview deployment for the latest dashboard activity commit is being generated; visual/browser QA is still pending because preview access may be SSO-protected.
+- Latest preview deployment is READY at https://raza-ai-business-manager-b0q32jj5f-raza-technologies-ai.vercel.app/ for commit `efd23404b12ff54f5e615955e0cbdca0e4bb332b`; visual/browser QA is still pending.
 
 ## Next exact step
 Verify the newest preview deployment is READY, inspect the preview UI if access is available, fix any styling or runtime issues, then design authenticated device pairing/heartbeat for the lightweight Windows companion agent. Keep the production domain unchanged until the preview is reviewed.
