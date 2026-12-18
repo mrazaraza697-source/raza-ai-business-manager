@@ -63,5 +63,13 @@ Do not modify the latter two unless explicitly requested.
 - The activity card explicitly distinguishes queued AI jobs from actual laptop/desktop activity; no local device pairing or OS control exists yet.
 - Latest preview deployment is READY at https://raza-ai-business-manager-b0q32jj5f-raza-technologies-ai.vercel.app/ for commit `efd23404b12ff54f5e615955e0cbdca0e4bb332b`; visual/browser QA is still pending.
 
+## Latest continuation audit (2026-12-18)
+- Confirmed the live Supabase project is `wdxqnoyjclplrgtudqfp` and is `ACTIVE_HEALTHY`.
+- Read-only schema inspection confirms `public.agent_jobs` exists with RLS enabled; there is no `agent_devices` or pairing-code table yet.
+- Read-only migration history confirms the existing agent-job migrations are already applied in Supabase.
+- Read-only Supabase issue scan returned an Auth warning (leaked-password protection disabled), an extension-placement warning (`pg_net` in `public`), four RLS-enabled tables without policies, and several unindexed foreign keys. These are existing findings; this continuation did not change them.
+- Audited the full canonical GitHub branch tree: no `raza-desktop/` or Electron app folder exists in this repository branch. The prior local prototype cannot be safely merged until its actual files are synced/available.
+- Added `docs/windows-companion-agent.md` describing the pairing flow, hashed single-use codes, DPAPI/Credential Manager storage, outbound HTTPS polling, capability allowlists, revocation, and a test plan. This is documentation only; no DB schema, secrets, or Production deployment were changed.
+
 ## Next exact step
-Verify the newest preview deployment is READY, inspect the preview UI if access is available, fix any styling or runtime issues, then design authenticated device pairing/heartbeat for the lightweight Windows companion agent. Keep the production domain unchanged until the preview is reviewed.
+Inspect the existing Supabase SQL files and current preview deployment; then implement the device-control handler and schema migration on the isolated app branch only after reviewing exact RLS/grant conventions. Keep Production unchanged. The local Electron prototype still needs to be made available in the canonical repository before it can be reconciled.
