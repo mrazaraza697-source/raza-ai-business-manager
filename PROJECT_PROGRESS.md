@@ -101,3 +101,8 @@ Build the lightweight Windows companion app on the isolated branch (first reconc
 
 ## Next exact step
 Wait for Vercel's preview-deployment quota to reset, build a Preview for the latest unified branch, and inspect its build/runtime results. Then test Dashboard pairing code creation, Windows companion pairing, encrypted token persistence, heartbeat and revoke. After those pass, build a Windows installer and test read-only file search and reminders on the laptop. Do not enable write actions or mouse/keyboard control yet.
+
+## Latest source checkpoint
+- Unified branch head: `6d3a39396f239d18761942380f5c9c7b00343e63`.
+- Final hardening in this continuation: bounded the in-memory rate-limit maps and updated Windows PowerShell instructions to use `npm.cmd`.
+- Vercel still has no Preview deployment newer than `eb70753bf8f0665118ecfbeb27708009b005ef87`; the later router, dashboard, desktop, and pairing changes are present in GitHub only until the deployment quota resets.
