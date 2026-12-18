@@ -1,18 +1,36 @@
-# RAZA TECH AI Desktop Prototype
+# RAZA TECH AI — Windows Desktop Companion
 
-This is an isolated Electron prototype. It does not change the existing web dashboard.
+This Electron app is the local Windows companion for the existing RAZA AI BUSINESS MANAGER. It is kept in its own `desktop/` package so the web application's root package and build remain unchanged.
 
-## Safety scope (v0.1)
-- User chooses a folder explicitly.
-- Search is limited to names within that selected folder.
-- Search is read-only and capped at 500 results and 5 directory levels.
-- Hidden folders and common dependency/build folders are skipped.
-- No move, rename, edit, upload, or delete capability is exposed.
+## Current capabilities
+- Secure account login and AI chat through the existing RAZA backend.
+- Read-only file/folder name search inside a folder the owner explicitly chooses (500 results maximum, 5 levels deep).
+- Local notes and reminders stored in Electron's app user-data directory.
+- Windows desktop reminder notifications while the app is running.
+- Manual, on-demand screen snapshot and foreground-window metadata. Screen images are not automatically uploaded.
+- Dashboard device pairing foundation. Pairing credentials are encrypted using Electron `safeStorage` (Windows DPAPI-backed storage).
 
-## Notes & Reminders (v0.2)\n- Notes and reminders are stored locally in Electron's app user-data folder on this Windows PC.\n- Notes can be saved and deleted; reminders can be completed or deleted.\n- Due reminders use Windows desktop notifications while the app is running.\n- No cloud sync is enabled for notes or reminders in this version.\n\n## Run on Windows
+## Device pairing
+1. Open the RAZA AI BUSINESS MANAGER Dashboard and sign in.
+2. In the Windows Device panel, generate a one-time pairing code (expires after 5 minutes).
+3. In this app, open **Connect Dashboard**, enter the code, and use the same RAZA AI HTTPS domain that generated it.
+4. The companion stores the returned device token encrypted locally and sends a heartbeat over outbound HTTPS.
+5. The owner can revoke the device from the Dashboard.
+
+The first device capability is only `filesystem.read_metadata`. This prototype does not yet run remote file operations, shell commands, mouse/keyboard actions, or arbitrary scripts. Heartbeat currently reports status and does not execute a command queue.
+
+## Run on Windows
 1. Install Node.js LTS.
-2. Open a terminal in the repository's `desktop` folder.
+2. Open PowerShell in this `desktop` folder.
 3. Run `npm install`.
 4. Run `npm start`.
 
-The desktop package is separate from the root web application's package.
+The desktop package is separate from the root web application's package. Do not place Supabase service-role keys, Gemini API keys, or other server secrets in this app.
+
+## Safety
+- No file move, rename, edit, upload, or delete operation is exposed by the file search.
+- Screen capture is manual and local-only.
+- Device pairing codes are single-use and short-lived.
+- Device credentials are stored encrypted using Windows-backed secure storage.
+- Revoke access from the Dashboard if a device is lost or no longer trusted.
+- Destructive actions, software installation, Windows/security changes, publishing, and payments remain disabled pending explicit owner approval and additional safeguards.
