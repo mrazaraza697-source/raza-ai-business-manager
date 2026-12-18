@@ -223,7 +223,12 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
             <div><h2>RAZA TECH AI — Windows Device</h2><span id="razaLocalDeviceSummary">Secure pairing service prepared</span></div>
             <button class="btn btn-secondary btn-small" type="button" id="refreshRazaDevices">↻ Refresh</button>
           </div>
-          <p class="card-description">Windows companion app abhi tayyar nahi hui. Is liye abhi pairing code generate nahi kiya ja raha. App ready hone par yahin se secure pairing hogi. Filhal yeh panel paired devices aur unki access revoke karne ke liye hai.</p>
+          <p class="card-description">Windows desktop app ke Connect Dashboard tab mein yahan se generate kiya hua one-time code enter karein. Code 5 minutes mein expire hoga aur sirf ek dafa use ho sakta hai.</p>
+          <div class="form-actions"><button class="btn btn-small" type="button" id="generateRazaPairingCode">＋ Generate pairing code</button></div>
+          <div id="razaPairingCodePanel" class="activity-empty" hidden style="margin:10px 0;align-items:flex-start">
+            <div style="min-width:0"><strong>One-time pairing code</strong><span id="razaPairingCodeValue" style="overflow-wrap:anywhere;font-family:monospace"></span><span id="razaPairingCodeExpiry"></span></div>
+            <button class="btn btn-secondary btn-small" type="button" id="copyRazaPairingCode">Copy code</button>
+          </div>
           <div id="razaDeviceList" aria-live="polite"><p class="hint">Login ke baad paired devices load honge.</p></div>
           <p class="hint" id="razaDeviceUpdated">Local Windows access abhi active nahi hai.</p>
         </article>
@@ -3019,6 +3024,26 @@ async function razaDeviceApi(action, method = "GET", body = null) {
   return data;
 }
 
+async function generateRazaPairingCode() {
+  const button = document.getElementById("generateRazaPairingCode");
+  const panel = document.getElementById("razaPairingCodePanel");
+  const value = document.getElementById("razaPairingCodeValue");
+  const expiry = document.getElementById("razaPairingCodeExpiry");
+  if (!button || !panel || !value || !expiry) return;
+  button.disabled = true;
+  button.textContent = "Generating...";
+  try {
+    const result = await razaDeviceApi("pair-request", "POST", {});
+    value.textContent = result.pairing_code;
+    expiry.textContent = "Expires: " + new Date(result.expires_at).toLocaleTimeString();
+    panel.hidden = false;
+  } catch (error) {
+    alert("Pairing code create nahi hua: " + error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "＋ Generate pairing code";
+  }
+}
 async function refreshRazaDevices() {
   const list = document.getElementById("razaDeviceList");
   const summary = document.getElementById("razaLocalDeviceSummary");
@@ -3083,6 +3108,13 @@ async function refreshRazaDevices() {
   }
 }
 document.addEventListener("DOMContentLoaded", () => {
+  const pairButton = document.getElementById("generateRazaPairingCode");
+  if (pairButton) pairButton.addEventListener("click", generateRazaPairingCode);
+  const copyButton = document.getElementById("copyRazaPairingCode");
+  if (copyButton) copyButton.addEventListener("click", () => {
+    const code = document.getElementById("razaPairingCodeValue")?.textContent || "";
+    if (code && navigator.clipboard?.writeText) navigator.clipboard.writeText(code).then(() => { copyButton.textContent = "Copied"; }).catch(() => alert("Code manually select karke copy karein."));
+  });
   const button = document.getElementById("refreshRazaDevices");
   if (button) button.addEventListener("click", refreshRazaDevices);
   refreshRazaDevices();
