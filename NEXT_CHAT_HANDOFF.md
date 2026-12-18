@@ -126,3 +126,13 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - Speech recognition locale now defaults to `ur-PK` rather than `en-GB`.
 - Speech synthesis now chooses one deterministic installed voice: previously saved voice name if still installed, otherwise sorted Urdu voice, otherwise sorted en-GB, otherwise sorted first available voice. It persists the chosen voice name in localStorage, sets explicit utterance voice/lang/rate/pitch, and reports if an Urdu voice is not installed.
 - This is a code change only; it has NOT been tested on the owner's Windows PC. Actual available Windows voices vary by installed language packs and Electron runtime. Need owner to pull branch and run test before claiming spoken Urdu works. If no Urdu voice is present, install a consistent Urdu speech voice or integrate a reliable TTS provider; current fallback is stable but may not pronounce Urdu naturally.
+
+
+## Desktop screen-awareness foundation (2026-12-17)
+- On branch `desktop-notes-reminders`, added a `Screen Awareness` panel to `desktop/index.html` and wired it through `desktop/preload.cjs` and `desktop/renderer.js`.
+- Added `raza:screen-snapshot` in `desktop/main.js`: capture is user-triggered only, obtains a primary-display thumbnail through Electron `desktopCapturer`, and reads the foreground Windows window title/process/PID through a fixed PowerShell + Win32 API script. Snapshot is shown locally in the app; this code does not upload the image to Gemini or any cloud endpoint.
+- Tightened the IPC sender check so calls must originate from the current main BrowserWindow webContents, not any arbitrary `file://` frame.
+- Relevant commits on `desktop-notes-reminders`: `a93d3cf829bd4d5aad96e36d0bf0f672b5859be7` (preload), `ca8fd0d8defe9bb90900b1c1b5e1105800b14dfd` (UI), `ce46f0bd3fc2559edd8b2664caa19552b0f96d71` (main IPC/capture), `531044e01a84c25835193ed0d64c5fa3d31f0ef6` (renderer), and `328f4bcd25c2eddfd697e0298648f190b7ac0d45` (PowerShell script quoting correction).
+- This is source-code implementation only. It has NOT been built or tested on the owner Windows laptop. Screen capture, foreground-window metadata, Electron permissions, and PowerShell behavior remain unverified on the target machine.
+- Real mouse/keyboard actions are intentionally NOT enabled yet. Next step: owner pulls this branch and verifies the new Screen Awareness capture. Then implement explicit user-started control mode, emergency stop, strict click/type/hotkey allowlists, action logs, and post-action screenshot verification before allowing any actual input.
+- Existing reminder add validation remains unverified and unchanged; inspect the `datetime-local` value conversion and main-process date validation after screen capture is tested.
