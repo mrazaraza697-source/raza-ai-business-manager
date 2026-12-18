@@ -3014,7 +3014,7 @@ document.addEventListener("DOMContentLoaded", () => {
 async function razaDeviceApi(action, method = "GET", body = null) {
   const { data: { session }, error } = await window.razaSupabase.auth.getSession();
   if (error || !session?.access_token) throw new Error("Pehle RAZA AI account mein login karein.");
-  const response = await fetch("/api/router.js?handler=device-control&action=" + encodeURIComponent(action), {
+  const response = await fetch("/api/router?handler=device-control&action=" + encodeURIComponent(action), {
     method,
     headers: { "Authorization": "Bearer " + session.access_token, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined
