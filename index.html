@@ -2948,6 +2948,34 @@ async function refreshDashboardAgentActivity() {
         description.textContent = job.plan?.summary || job.result || job.objective || "No summary available.";
         details.append(title, state, description);
         card.append(icon, details);
+        if (Array.isArray(job.plan?.steps) && job.plan.steps.length) {
+          const steps = document.createElement("span");
+          steps.textContent = job.plan.steps.length + " planned steps";
+          details.append(steps);
+        }
+        if (job.status === "awaiting_approval" || job.status === "planned") {
+          const actions = document.createElement("div");
+          actions.className = "form-actions";
+          actions.style.marginTop = "10px";
+          const approve = document.createElement("button");
+          approve.className = "btn btn-small";
+          approve.type = "button";
+          approve.textContent = "Approve plan";
+          approve.addEventListener("click", async () => {
+            await decideAgentJob(job.id, "approve", approve);
+            await refreshDashboardAgentActivity();
+          });
+          const reject = document.createElement("button");
+          reject.className = "btn btn-secondary btn-small";
+          reject.type = "button";
+          reject.textContent = "Reject";
+          reject.addEventListener("click", async () => {
+            await decideAgentJob(job.id, "reject", reject);
+            await refreshDashboardAgentActivity();
+          });
+          actions.append(approve, reject);
+          details.append(actions);
+        }
         list.append(card);
       });
     }
