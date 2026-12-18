@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -290,7 +290,7 @@ function createWindow() {
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
-    const localAppUrl = new URL("file://" + path.join(__dirname, "index.html").replace(/\\\\/g, "/")).href;
+    const localAppUrl = pathToFileURL(path.join(__dirname, "index.html")).href;
     if (targetUrl !== localAppUrl) event.preventDefault();
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
