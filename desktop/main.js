@@ -19,7 +19,28 @@ function isTrustedSender(event) {
 
 async function readActiveWindowInfo() {
   if (process.platform !== "win32") return { title: "", process: "", pid: null, platform: process.platform };
-  const script = "$signature = @\"\nusing System;\nusing System.Text;\nusing System.Runtime.InteropServices;\npublic static class RazaForegroundWindow {\n[DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();\n[DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);\n[DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);\n}\n\"@\nAdd-Type -TypeDefinition $signature\n$handle = [RazaForegroundWindow]::GetForegroundWindow()\n$buffer = New-Object System.Text.StringBuilder 1024\n[void][RazaForegroundWindow]::GetWindowText($handle, $buffer, $buffer.Capacity)\n$processId = [uint32]0\n[void][RazaForegroundWindow]::GetWindowThreadProcessId($handle, [ref]$processId)\n$proc = Get-Process -Id $processId -ErrorAction SilentlyContinue\n$procName = \"\"\nif ($proc) { $procName = $proc.ProcessName }\n[pscustomobject]@{ title=$buffer.ToString(); process=$procName; pid=$processId } | ConvertTo-Json -Compress";
+  const script = [
+    '$signature = @"',
+    'using System;',
+    'using System.Text;',
+    'using System.Runtime.InteropServices;',
+    'public static class RazaForegroundWindow {',
+    '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();',
+    '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);',
+    '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);',
+    '}',
+    '"@',
+    'Add-Type -TypeDefinition $signature',
+    '$handle = [RazaForegroundWindow]::GetForegroundWindow()',
+    '$buffer = New-Object System.Text.StringBuilder 1024',
+    '[void][RazaForegroundWindow]::GetWindowText($handle, $buffer, $buffer.Capacity)',
+    '$processId = [uint32]0',
+    '[void][RazaForegroundWindow]::GetWindowThreadProcessId($handle, [ref]$processId)',
+    '$proc = Get-Process -Id $processId -ErrorAction SilentlyContinue',
+    '$procName = ""',
+    'if ($proc) { $procName = $proc.ProcessName }',
+    '[pscustomobject]@{ title=$buffer.ToString(); process=$procName; pid=$processId } | ConvertTo-Json -Compress'
+  ].join("\n");
   const result = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 5000, maxBuffer: 65536 });
   const info = JSON.parse(result.stdout.trim());
   return { title: String(info.title || "").slice(0, 500), process: String(info.process || "").slice(0, 120), pid: Number(info.pid) || null, platform: "win32" };
