@@ -39,12 +39,12 @@ Do not modify the latter two unless explicitly requested.
 - [x] Add dashboard live AI job activity panel using the existing authenticated agent-control list endpoint (browser QA pending).
 - [x] Add dashboard Approve/Reject controls for jobs awaiting approval, with explicit confirmation and the existing authenticated endpoint.
 - [x] Design authenticated device pairing and heartbeat for a lightweight Windows companion agent.
-- [ ] Add read-only local file/folder discovery first.
+- [x] Bring the existing read-only local file/folder search prototype into the unified branch (runtime testing still pending).
 - [ ] Add permission-gated file opening and safe desktop actions.
 - [ ] Add permission-gated mouse/keyboard automation.
 - [ ] Add authenticated Chrome/browser control.
 - [ ] Integrate voice conversation with existing voice/assistant endpoints.
-- [ ] Reconcile existing Electron prototype with the web dashboard rather than creating an unrelated app (prototype folder is not present in canonical GitHub branch; local files still need syncing).
+- [x] Reconcile the existing `desktop-notes-reminders` Electron prototype into the unified branch; preserve its Chat, File Search, Notes, Reminders and manual Screen Awareness features.
 - [ ] Test build, auth, existing features, agent permissions and deployment preview before production release.
 
 ## Safety / implementation constraints
@@ -87,3 +87,17 @@ Inspect the existing Supabase SQL files and current preview deployment; then imp
 
 ## Next exact step
 Build the lightweight Windows companion app on the isolated branch (first reconcile local Electron files if they can be safely synced). Store the device credential using Windows DPAPI/Credential Manager, implement heartbeat/revocation handling, and keep the initial app read-only. After Vercel's deployment quota resets, build and test the latest Preview, then test pairing end-to-end before adding any local file operations.
+
+## Windows companion integration update (2026-12-18)
+- Recovered the existing desktop source from GitHub branch `desktop-notes-reminders` (the source was present on that branch, not on the canonical web `main` tree).
+- Copied the existing `desktop/` app into this isolated unified branch without replacing the root web package.
+- Retained existing secure login/AI chat, read-only selected-folder name search (500 result cap, depth 5), local notes/reminders, Windows notifications while running, and explicit manual screen snapshots with no automatic screen upload.
+- Fixed reminder validation to distinguish missing title, invalid date, and past time. The renderer now sends an epoch timestamp and sets the datetime input's minimum to a future local time.
+- Added Windows device pairing UI to the desktop app. The companion validates the RAZA Vercel HTTPS domain, exchanges the one-time code, encrypts the returned device credential with Electron safeStorage (Windows DPAPI-backed), and sends a heartbeat every 60 seconds.
+- Added Dashboard pairing-code generation and copy controls, plus the existing paired-device list and owner-side revoke action.
+- Added a GitHub Actions workflow for JavaScript syntax checks of the desktop main, preload, and renderer files. A workflow run has not yet been observed.
+- The desktop companion is source-integrated but has not been installed or tested on the user's laptop from this branch. No remote file operation, command execution, mouse/keyboard control, or autonomous local action is enabled.
+- The device tables are present and security-verified in Supabase. The latest Vercel Preview remains the READY deployment for commit `eb70753bf8f0665118ecfbeb27708009b005ef87`; the latest source changes are newer and not yet deployed because Vercel returned a 402 daily deployment quota limit (retry after 24 hours). Production remains unchanged.
+
+## Next exact step
+Wait for Vercel's preview-deployment quota to reset, build a Preview for the latest unified branch, and inspect its build/runtime results. Then test Dashboard pairing code creation, Windows companion pairing, encrypted token persistence, heartbeat and revoke. After those pass, build a Windows installer and test read-only file search and reminders on the laptop. Do not enable write actions or mouse/keyboard control yet.
