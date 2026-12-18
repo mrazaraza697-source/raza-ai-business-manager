@@ -33,10 +33,10 @@ Do not modify the latter two unless explicitly requested.
 - [x] Created isolated working branch `raza-tech-ai-unified-agent` from the verified main branch.
 
 ## In progress / not yet implemented
-- [ ] Add durable project progress and handoff tracking (this file).
+- [x] Add durable project progress and handoff tracking (this file).
 - [ ] Audit current dashboard pages and preserve all existing features.
-- [ ] Implement and test a cohesive dark black / gold / dark-green dashboard theme.
-- [ ] Add unified live activity/status surface using existing API/job infrastructure where appropriate.
+- [x] Add cohesive dark black / gold / dark-green dashboard theme CSS on the working branch (visual QA still pending).
+- [x] Add dashboard live AI job activity panel using the existing authenticated agent-control list endpoint (browser QA pending).
 - [ ] Design authenticated device pairing and heartbeat for a lightweight Windows companion agent.
 - [ ] Add read-only local file/folder discovery first.
 - [ ] Add permission-gated file opening and safe desktop actions.
@@ -55,5 +55,11 @@ Do not modify the latter two unless explicitly requested.
 - Do not delete or overwrite existing pages, data, handlers, branches or working features.
 - Make additive changes on the working branch, test them, and deploy only after review/approval.
 
+## Latest work on the branch
+- Added dark theme overrides as a separate `style#raza-dark-theme` block; original styles remain intact.
+- Added a Dashboard AI Job Activity card that reads the existing authenticated `agent-control?action=list` endpoint, displays up to five recent jobs, and refreshes every 30 seconds.
+- The activity card explicitly distinguishes queued AI jobs from actual laptop/desktop activity; no local device pairing or OS control exists yet.
+- Vercel preview deployment for the latest dashboard activity commit is being generated; visual/browser QA is still pending because preview access may be SSO-protected.
+
 ## Next exact step
-Inspect the existing dashboard navigation, page rendering, current activity/status UI, and the full agent-control handler on this branch. Then implement the dark theme as a reversible additive CSS change, verify it does not hide or break existing pages, and continue to the unified activity surface.
+Verify the latest preview deployment is READY, inspect the preview UI if access is available, fix any styling or runtime issues, then implement authenticated device pairing/heartbeat for the lightweight Windows companion agent. Keep the production domain unchanged until the preview is reviewed.
