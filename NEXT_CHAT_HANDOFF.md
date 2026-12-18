@@ -1,0 +1,62 @@
+# RAZA TECH AI — Persistent Project Handoff
+
+Last verified: 2026-12-17
+
+## Owner's goal (do not dilute this)
+Build ONE continuous RAZA TECH AI personal/business agent for The Beauty Vault and the owner's Windows laptop + mobile phone. The owner wants to speak naturally and have the agent understand, plan, and carry out authorized work, including ongoing daily/weekly/monthly routines, then report results. This is not merely a chatbot or a dashboard. Keep working on the existing project; do not restart, redesign, or make the owner repeat completed steps.
+
+## Communication rules
+- Reply in Urdu (اردو رسم الخط), even if speech recognition/transcription arrives in Hindi.
+- Simple, direct, beginner-friendly, one step at a time.
+- Avoid wandering, repeated explanations, and asking for screenshots/settings already checked.
+- Prefer doing repository/cloud work directly when connected tools allow it.
+- If a local action genuinely requires the owner, give one exact copy-paste PowerShell command and wait for "hogya" before the next step.
+- At every meaningful milestone, update this handoff file with verified state, changes, blockers, and the single next action.
+- At the end of each work session, provide the owner a short copy-paste continuation message for a new chat. A chat cannot detect its own token/usage limit or proactively send a message when it closes; the handoff file is the durable continuity source.
+
+## Existing project
+- GitHub repository: https://github.com/mrazaraza697-source/raza-ai-business-manager
+- Vercel app/domain: https://raza-ai-business-manager.vercel.app
+- Supabase project ref: wdxqnoyjclplrgtudqfp (ACTIVE_HEALTHY)
+- Product/assistant: RAZA AI BUSINESS MANAGER / RAZA TECH AI
+- Business: The Beauty Vault
+- Brand: luxury black + dark green + gold; preserve product labels, bottle shapes, and brand identity in marketing.
+- The owner wants mobile and Windows laptop connected to the same assistant/identity, voice interaction, authorized computer control, business/social channels, and durable automation.
+
+## Verified cloud state on 2026-12-17
+- Supabase project is ACTIVE_HEALTHY.
+- Edge Function `raza-agent-worker` is ACTIVE, version 10.
+- Edge Function `raza-env-check` is a disabled diagnostic endpoint (returns 410).
+- Supabase pg_cron job 2 is active and scheduled every minute; it calls `raza-agent-worker`.
+- Recent `net._http_response` entries for the worker returned HTTP 200.
+- Worker queries due `agent_jobs` in queued status, obtains a claim, and calls the Vercel Gemini proxy to generate a JSON plan. It does NOT autonomously perform arbitrary external actions.
+- Worker creates tasks only for an already approved plan; unapproved plans go to awaiting_approval. Its prompt explicitly prohibits publishing, sending messages/emails, spending money, purchases, deleting data, changing accounts, or external-service actions.
+- Existing public tables include: `agent_jobs`, `tasks`, `ai_memories`, `saved_content`, `meta_page_connections`, `social_autopost_posts`, `social_autopost_settings`, `facebook_auto_reply_events`, `facebook_auto_reply_settings`, WhatsApp conversation/message/customer tables, `customers`, `orders`, `products`, `business_settings`, and `meta_oauth_states`.
+- Current database had one completed test job: “RAZA TECH AI Gemini connection test”; it created 3 internal tasks. This is a successful planning/task-record test, NOT proof of full autonomous execution.
+- Vault secret lookup confirmed `raza_agent_cron_secret` exists. It did not confirm a Gemini API secret in Supabase Vault; Gemini is called through the Vercel proxy.
+- Social/Meta connection is not fully verified end-to-end. Earlier app issue: Meta login completed but The Beauty Vault Page was not returned, despite Page access being assigned in Meta Business Suite. Do not claim publishing works until tested.
+- Existing desktop Electron prototype (local owner machine): AI Chat, read-only File Search, Notes & Reminders. Notes save locally. Reminder add previously failed validation (“Reminder ka title aur future date/time enter karein.”). Desktop reminder notifications only while app is running in the prototype.
+- Mobile voice assistant, trusted voice identity, continuous laptop/mobile link, and full computer-use permissions are NOT yet complete.
+
+## Safety and execution boundaries
+- Start with read-only inspection and reversible low-risk operations.
+- Do not delete files, send messages, publish posts, spend money, purchase, alter account security, or change external account settings without explicit owner approval.
+- Voice identity must not be treated as secure authentication by itself; require device/account authentication for sensitive actions.
+- Clearly distinguish planned, approved, executed, and verified actions. Never claim a task was done merely because a plan or database row exists.
+- Background automation must have audit logs, retries, idempotency, per-action permissions, stop/pause controls, and human approval for consequential external actions.
+
+## Work priorities (continue from here)
+1. Inspect the existing GitHub code and Vercel routes for the current agent-job creation, approval, task UI, and Gemini proxy. Do not assume the app code matches database behavior.
+2. Establish reliable persistent continuity/checkpoint updates (this file plus an in-app visible “Last agent checkpoint / Next action” record).
+3. Build a real scheduled routine engine for daily/weekly/monthly recurring jobs, with timezone, due-time calculation, idempotency, run history, retries, and pause/stop controls. Do not create duplicate jobs.
+4. Expand the worker in small, tested stages: safe internal tasks first; then explicitly authorized integrations. Keep approval gates for external actions.
+5. Fix and verify desktop reminder validation and durable notifications; then connect desktop identity/session to the same cloud agent.
+6. Implement mobile voice interface and shared account/session; then secure device-authorized voice commands.
+7. Complete and test Meta/Facebook/Instagram and other channel integrations within official platform permissions. TikTok/WhatsApp require separate supported integration checks.
+8. Implement actual laptop actions through a permissioned local desktop bridge; never claim cloud worker can directly control the local laptop unless the bridge is connected and tested.
+
+## Required first action in a new chat
+Read this file from the GitHub repository before proposing work. Then inspect the current repository/cloud state and continue at the first unfinished priority. Do not ask the owner to restate the goal or repeat verified setup. Update this file after any material change.
+
+## Copy-paste continuation prompt
+“ہم RAZA TECH AI / The Beauty Vault کے اسی موجودہ پروجیکٹ پر کام جاری رکھ رہے ہیں۔ پہلے GitHub repository میں NEXT_CHAT_HANDOFF.md پڑھو، اس میں درج verified state کو موجودہ Supabase/Vercel/GitHub state سے چیک کرو، مکمل شدہ کام دوبارہ مت کرو، اور اردو میں صرف اگلا عملی قدم شروع کرو۔ میرا اصل مقصد ایک ہی voice-enabled AI agent ہے جو میرے Windows laptop اور mobile سے محفوظ طریقے سے جڑ کر The Beauty Vault کے روزانہ، ہفتہ وار، ماہانہ اور social/business کام خود انجام دے اور نتائج رپورٹ کرے۔ ہر milestone کے بعد NEXT_CHAT_HANDOFF.md اپ ڈیٹ کرو۔”
