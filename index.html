@@ -209,6 +209,15 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
     <p>Loading saved creations...</p>
   </div>
 </article>
+        <article class="card activity-card" id="dashboardAgentActivityCard">
+          <div class="section-title">
+            <div><h2>RAZA TECH AI — Live Job Activity</h2><span id="dashboardAgentActivitySummary">Owner-controlled job queue</span></div>
+            <button class="btn btn-secondary btn-small" type="button" id="refreshDashboardAgentActivity">↻ Refresh</button>
+          </div>
+          <p class="card-description">Yahan AI job queue ke latest status aur approval requests nazar aayengi. Ye queue status hai; laptop connection aur local actions alag se pair hone ke baad yahan report honge.</p>
+          <div id="dashboardAgentActivityList" aria-live="polite"><p class="hint">Login ke baad AI job activity load hogi.</p></div>
+          <p class="hint" id="dashboardAgentActivityUpdated">Not yet refreshed.</p>
+        </article>
       </section>
 
       <section class="page" id="tasks"><div class="page-heading"><div><div class="eyebrow">Persistent workspace memory</div><h1>My Tasks</h1><p class="page-subtitle">Apne business goals aur daily tasks ko cloud mein save karein. Ye tasks login ke baad devices ke darmiyan available rahenge.</p></div></div>
@@ -2884,6 +2893,79 @@ async function decideFacebookReply(eventId, action, button) {
   }
 }
 document.addEventListener("DOMContentLoaded", () => window.loadFacebookAutoReplyStatus());
+</script>
+
+
+<script>
+async function refreshDashboardAgentActivity() {
+  const list = document.getElementById("dashboardAgentActivityList");
+  const summary = document.getElementById("dashboardAgentActivitySummary");
+  const updated = document.getElementById("dashboardAgentActivityUpdated");
+  if (!list || !window.razaSupabase?.auth) return;
+  const refreshButton = document.getElementById("refreshDashboardAgentActivity");
+  if (refreshButton) refreshButton.disabled = true;
+  try {
+    const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+    if (error) throw error;
+    if (!session?.access_token) {
+      summary.textContent = "Sign in required";
+      list.textContent = "RAZA TECH AI activity dekhne ke liye pehle account mein login karein.";
+      updated.textContent = "No account session.";
+      return;
+    }
+    const result = await agentControlApi("list");
+    const jobs = Array.isArray(result.jobs) ? result.jobs : [];
+    const counts = jobs.reduce((acc, job) => {
+      const state = String(job.status || "unknown");
+      acc[state] = (acc[state] || 0) + 1;
+      return acc;
+    }, {});
+    summary.textContent = jobs.length
+      ? jobs.length + " recent jobs • " + (counts.awaiting_approval || 0) + " awaiting approval • " + (counts.queued || 0) + " queued"
+      : "No recent jobs";
+    list.replaceChildren();
+    if (!jobs.length) {
+      const empty = document.createElement("div");
+      empty.className = "activity-empty";
+      empty.textContent = "Abhi AI job queue mein koi job nahi. My Tasks mein ja kar goal submit kar sakte hain.";
+      list.append(empty);
+    } else {
+      jobs.slice(0, 5).forEach(job => {
+        const card = document.createElement("div");
+        card.className = "activity-empty";
+        card.style.margin = "9px 0";
+        card.style.alignItems = "flex-start";
+        const icon = document.createElement("span");
+        icon.className = "empty-icon";
+        icon.textContent = job.status === "completed" ? "✓" : job.status === "failed" ? "!" : "•";
+        const details = document.createElement("div");
+        details.style.minWidth = "0";
+        const title = document.createElement("strong");
+        title.textContent = job.title || "Untitled AI job";
+        const state = document.createElement("span");
+        state.textContent = String(job.status || "unknown").replaceAll("_", " ");
+        const description = document.createElement("span");
+        description.textContent = job.plan?.summary || job.result || job.objective || "No summary available.";
+        details.append(title, state, description);
+        card.append(icon, details);
+        list.append(card);
+      });
+    }
+    updated.textContent = "Last checked: " + new Date().toLocaleTimeString();
+  } catch (error) {
+    summary.textContent = "Activity unavailable";
+    list.textContent = "AI activity load nahi hui: " + (error?.message || "Unknown error");
+    updated.textContent = "Refresh after checking your login and connection.";
+  } finally {
+    if (refreshButton) refreshButton.disabled = false;
+  }
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const refreshButton = document.getElementById("refreshDashboardAgentActivity");
+  if (refreshButton) refreshButton.addEventListener("click", refreshDashboardAgentActivity);
+  refreshDashboardAgentActivity();
+  window.setInterval(refreshDashboardAgentActivity, 30000);
+});
 </script>
 
 </body>
