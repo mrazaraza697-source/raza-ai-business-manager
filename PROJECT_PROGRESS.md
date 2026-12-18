@@ -38,13 +38,13 @@ Do not modify the latter two unless explicitly requested.
 - [x] Add cohesive dark black / gold / dark-green dashboard theme CSS on the working branch (visual QA still pending).
 - [x] Add dashboard live AI job activity panel using the existing authenticated agent-control list endpoint (browser QA pending).
 - [x] Add dashboard Approve/Reject controls for jobs awaiting approval, with explicit confirmation and the existing authenticated endpoint.
-- [ ] Design authenticated device pairing and heartbeat for a lightweight Windows companion agent.
+- [x] Design authenticated device pairing and heartbeat for a lightweight Windows companion agent.
 - [ ] Add read-only local file/folder discovery first.
 - [ ] Add permission-gated file opening and safe desktop actions.
 - [ ] Add permission-gated mouse/keyboard automation.
 - [ ] Add authenticated Chrome/browser control.
 - [ ] Integrate voice conversation with existing voice/assistant endpoints.
-- [ ] Reconcile existing Electron prototype with the web dashboard rather than creating an unrelated app.
+- [ ] Reconcile existing Electron prototype with the web dashboard rather than creating an unrelated app (prototype folder is not present in canonical GitHub branch; local files still need syncing).
 - [ ] Test build, auth, existing features, agent permissions and deployment preview before production release.
 
 ## Safety / implementation constraints
@@ -73,3 +73,17 @@ Do not modify the latter two unless explicitly requested.
 
 ## Next exact step
 Inspect the existing Supabase SQL files and current preview deployment; then implement the device-control handler and schema migration on the isolated app branch only after reviewing exact RLS/grant conventions. Keep Production unchanged. The local Electron prototype still needs to be made available in the canonical repository before it can be reconciled.
+
+## Device pairing foundation implemented (2026-12-18)
+- Added `supabase/windows-companion-agent.sql` and applied the additive migration `create_raza_agent_device_pairing` to the active Supabase project.
+- Created `public.agent_devices` and `public.agent_pairing_codes`. Both have RLS enabled, no client policies, explicit service-role access, and no anon/authenticated table access.
+- Verified by read-only SQL: both tables have RLS enabled; service_role SELECT is allowed; authenticated and anon SELECT are denied; policy count is zero.
+- Added `lib/handlers/device-control.js` with authenticated owner pairing-code creation (single-use, 5-minute expiry, hashed at rest), unauthenticated one-time code exchange, hashed device credentials, device heartbeat, owner device listing, and owner revocation.
+- Added the handler to `api/router.js`. Only `pair-exchange` and `heartbeat` bypass browser-session auth; they have separate credential checks and per-instance rate limits. Dashboard actions still require a Supabase user session.
+- Added a Dashboard Windows Device panel showing paired devices and allowing the owner to revoke active device access. It explicitly says the local companion app is not yet ready and does not offer a misleading pairing-code action.
+- No Windows local filesystem, mouse, keyboard, or app-control functionality is active yet. Heartbeat currently returns an empty command list.
+- The latest confirmed READY Vercel Preview is commit `eb70753bf8f0665118ecfbeb27708009b005ef87` at https://raza-ai-business-manager-5z28accmv-raza-technologies-ai.vercel.app/ . Later commits `86df008e` and `19c7593c` include router and dashboard integration but have not been built into a Preview.
+- A manual Vercel Preview deployment attempt for the latest commit was blocked by Vercel's API deployment quota (more than 100 deployments; retry-after 24 hours). No Production alias or Production deployment was changed.
+
+## Next exact step
+Build the lightweight Windows companion app on the isolated branch (first reconcile local Electron files if they can be safely synced). Store the device credential using Windows DPAPI/Credential Manager, implement heartbeat/revocation handling, and keep the initial app read-only. After Vercel's deployment quota resets, build and test the latest Preview, then test pairing end-to-end before adding any local file operations.
