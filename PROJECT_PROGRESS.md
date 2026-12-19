@@ -141,3 +141,21 @@ After Vercel's 24-hour deployment quota resets, deploy the latest isolated branc
 - Fixed both desktop endpoint paths on the isolated branch in commit `aa59e5ad76effd6ada120ff861255caa6da59048`.
 - This source fix is not yet present in the already-installed 0.2.1 desktop app. It requires a new Windows installer build and a Preview deployment/test before it can be marked complete.
 - Next: verify the branch build workflow, then deploy/test the latest Preview and build a new installer. Pair using a freshly generated Dashboard code and the exact same Preview URL in the desktop app's server URL field.
+
+
+## Continuation checkpoint (2026-12-19)
+- Re-confirmed canonical Vercel project `raza-ai-business-manager`, project ID `prj_5Ilbkn7F80ZF9e4GU2eQnKncvcYM`, linked to this repository. Production remains on `main` at commit `544428a18c848944871765f46388e1df08d5d3e4`; no Production deployment was changed.
+- Confirmed Preview deployment `dpl_5X5yZEntnXboeZtUCgMFoYEPKqSb` is READY for branch `raza-tech-ai-unified-agent`, commit `bfaf564bd42f0400c320aa66723cbaa885ecdd53`. The Preview includes the pairing endpoint fix from commit `aa59e5ad76effd6ada120ff861255caa6da59048`.
+- Verified `api/router.js` registers `device-control` and permits only the separately credential-authenticated `pair-exchange` and `heartbeat` actions to bypass normal dashboard login. Other device-control actions still require a Supabase user session.
+- Verified the desktop companion's pairing exchange and heartbeat now call `/api/router?handler=device-control&action=...` rather than the nonexistent `/api/device-control` route.
+- GitHub Actions for fix commit `aa59e5ad76effd6ada120ff861255caa6da59048`: Windows installer build SUCCESS; Windows syntax check SUCCESS. Artifact `raza-tech-ai-windows-installer`, ID `17295436992`, SHA-256 `dc8e5f6bff7ebd65f26c7635710a9b0d25c8cee519871e658f276966a6899fb4`, expires 2027-01-02. This build was still version 0.2.1, so it is not the recommended replacement for the already-installed 0.2.1.
+- Bumped `desktop/package.json` to version `0.2.2` in commit `078eef8281b47c046c51e93024b834e4a86c6013` to clearly distinguish the fixed installer. GitHub Actions run `50453116545` (Windows build) and `50453116578` (syntax) were queued/in progress at this checkpoint; do not mark 0.2.2 complete until both succeed and its artifact is verified.
+- Vercel Preview deployment for the version-bump commit `078eef8281b47c046c51e93024b834e4a86c6013` was QUEUED at this checkpoint. The previous READY Preview URL remains usable for pairing tests because the version-only change does not alter web API behavior: https://raza-ai-business-manager-e21kovn4f-raza-technologies-ai.vercel.app/ .
+- Environment-variable metadata (values not decrypted) confirms `SUPABASE_SERVICE_ROLE_KEY` is configured for Preview and Production; no secret values were read or changed.
+- User-device pairing, heartbeat/online status, owner revocation, and read-only local file operations remain NOT TESTED on the user's laptop. Keep remote file operations, shell commands, mouse/keyboard control, and other higher-risk actions disabled until pairing and revocation tests pass.
+
+## Next exact steps (supersedes older next-step notes)
+1. Verify GitHub Actions run `50453116545` and `50453116578` complete successfully; inspect the new 0.2.2 artifact and its ZIP contents.
+2. Use the new 0.2.2 installer on the user's Windows laptop (per-user install; no admin permission should be needed by default).
+3. Open the READY Preview Dashboard above, sign in, generate a fresh one-time pairing code, and pair the desktop app using that exact same Preview base URL and device name `RAZA-Windows-PC`.
+4. Verify the Dashboard shows the device online, heartbeat updates, and owner-side revoke disables the device. Only then proceed to read-only file search tests. Keep Production unchanged.
