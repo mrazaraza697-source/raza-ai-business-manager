@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
 const API_URL = "https://raza-ai-business-manager.vercel.app/api/router?handler=assistant";
-const DEVICE_API_DEFAULT = "https://raza-ai-business-manager.vercel.app";
+const DEVICE_API_DEFAULT = "https://raza-ai-business-manager-mgf05ckrw-raza-technologies-ai.vercel.app";
 let mainWindow;
 let authSession = null;
 
@@ -107,17 +107,52 @@ function registerSafeHandlers() {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     const pairingCode = typeof code === "string" ? code.trim() : "";
     const name = typeof deviceName === "string" ? deviceName.trim().slice(0, 100) : "";
-    if (!/^[A-Za-z0-9_-]{24,100}$/.test(pairingCode) || !name) throw new Error("Dashboard ka valid pairing code aur device name enter karein.");
-    const base = validateDeviceApiBase(apiBaseUrl);
+    if (!/^[A-Za-z0-9_-]{24,100}$/.test(pairingCode) || !name) throw new Error("Input check failed: Dashboard ka valid pairing code aur device name enter karein.");
+
+    let stage = "URL validation";
+    let base;
+    try {
+      base = validateDeviceApiBase(apiBaseUrl);
+    } catch (error) {
+      throw new Error(`Pairing stopped at ${stage}: ${error?.message || String(error)}`);
+    }
+
     const endpoint = new URL("/api/router?handler=device-control&action=pair-exchange", base);
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: pairingCode, device_name: name, agent_version: app.getVersion() })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.device_token || !data.device_id) throw new Error(data.error || "Device pairing failed.");
-    await saveDeviceCredential({ deviceId: data.device_id, deviceToken: data.device_token, apiBaseUrl: base, deviceName: name, pairedAt: new Date().toISOString() });
+    stage = "sending request";
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: pairingCode, device_name: name, agent_version: app.getVersion() })
+      });
+    } catch (error) {
+      throw new Error(`Pairing failed at ${stage} (${new URL(base).host}): ${error?.message || String(error)}`);
+    }
+
+    stage = "reading server response";
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; }
+    catch { data = { error: raw.slice(0, 240) || "Server returned an empty response." }; }
+
+    const serverError = data?.error;
+    const errorText = typeof serverError === "string"
+      ? serverError
+      : serverError && typeof serverError === "object"
+        ? String(serverError.message || serverError.details || serverError.hint || JSON.stringify(serverError))
+        : "";
+    if (!response.ok || !data?.device_token || !data?.device_id) {
+      const reason = errorText || (response.ok ? "Server response did not include device credentials." : "No error message returned.");
+      throw new Error(`Pairing API failed at ${stage}: HTTP ${response.status} from ${new URL(base).host}. ${reason.slice(0, 300)}`);
+    }
+
+    stage = "saving secure Windows credential";
+    try {
+      await saveDeviceCredential({ deviceId: data.device_id, deviceToken: data.device_token, apiBaseUrl: base, deviceName: name, pairedAt: new Date().toISOString() });
+    } catch (error) {
+      throw new Error(`Pairing reached the server, but ${stage} failed: ${error?.message || String(error)}`);
+    }
     return { paired: true, deviceId: data.device_id, deviceName: name, capabilities: data.capabilities || [] };
   });
 
