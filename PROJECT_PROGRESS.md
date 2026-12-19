@@ -174,3 +174,12 @@ After Vercel's 24-hour deployment quota resets, deploy the latest isolated branc
 
 ## Next exact step
 Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairing-diagnostics`. If no run starts, manually trigger the workflow from GitHub Actions (workflow_dispatch) or push a harmless desktop-path documentation change to trigger it. Verify both jobs and the 0.2.3 installer artifact. Then install 0.2.3 on the Windows laptop and perform one pairing attempt; use its exact diagnostic message to isolate the remaining issue. Keep Production unchanged.
+
+
+## Windows installer build verified (2026-12-19)
+- GitHub Actions run #8, ID `50482512281`, for branch `fix-desktop-pairing-diagnostics` and commit `638140bfbaf2844060d738adb701ff35369050e0` completed successfully.
+- Both `syntax` and `windows-installer` jobs passed, including JavaScript syntax checks, dependency installation, Windows NSIS installer build, and artifact upload.
+- Verified `desktop/package.json` version is `0.2.3`; expected installer filename is `RAZA-TECH-AI-Setup-0.2.3.exe`.
+- Verified artifact `raza-tech-ai-windows-installer`, artifact ID `17308010533`, size about 102 MB, created 2026-12-19 and expires 2027-01-02.
+- Installer build is complete, but it has not yet been installed/tested on the user's Windows laptop. Pairing itself remains unverified.
+- Next step: user downloads artifact ZIP from GitHub Actions run #8, extracts it, runs `RAZA-TECH-AI-Setup-0.2.3.exe`, then makes one fresh pairing attempt using Dashboard-generated code. Read only the diagnostic error text; never ask user to share the pairing code or device token.
