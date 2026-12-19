@@ -159,3 +159,18 @@ After Vercel's 24-hour deployment quota resets, deploy the latest isolated branc
 2. Use the new 0.2.2 installer on the user's Windows laptop (per-user install; no admin permission should be needed by default).
 3. Open the READY Preview Dashboard above, sign in, generate a fresh one-time pairing code, and pair the desktop app using that exact same Preview base URL and device name `RAZA-Windows-PC`.
 4. Verify the Dashboard shows the device online, heartbeat updates, and owner-side revoke disables the device. Only then proceed to read-only file search tests. Keep Production unchanged.
+
+
+## Pairing diagnostics continuation (2026-12-19)
+- Created isolated branch `fix-desktop-pairing-diagnostics` for the Windows pairing diagnostic update; canonical Production remains untouched.
+- Updated `desktop/main.js` to report pairing failure stage, HTTP status, Preview hostname, and readable server error; avoids leaking the one-time pairing code or returned device token in error text.
+- Set the desktop pairing default URL to the previously used RAZA Preview endpoint and bumped desktop package version to `0.2.3`.
+- Confirmed Vercel Preview deployment `dpl_Epcy6V75MBEAyUy8sWgBU8E5esJC` is READY for commit `59b4495dd11c0ef4184a4a8ffb65422e1d0c22d6`, branch `fix-desktop-pairing-diagnostics`. This is a web Preview deployment; it does not build the Electron installer.
+- Found a CI workflow issue: `.github/workflows/windows-companion-build.yml` only triggered pushes on `raza-tech-ai-unified-agent`, so commits on the diagnostics branch would not automatically start the installer build. Updated it to include `fix-desktop-pairing-diagnostics`.
+- Updated `desktop/README.md` so it no longer directs users to the obsolete 0.2.1 installer and instead references the current package version.
+- GitHub Actions run lookup for the latest docs commit has not yet returned a workflow run. Do not treat the 0.2.3 installer as built or available until both syntax and Windows installer jobs succeed and the artifact ZIP is verified.
+- Chrome browser connector was attempted but returned: browser access requires the originating browser context. No Chrome tabs were read or controlled in this continuation.
+- Current branch head after these updates: `638140bfbaf2844060d738adb701ff35369050e0`.
+
+## Next exact step
+Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairing-diagnostics`. If no run starts, manually trigger the workflow from GitHub Actions (workflow_dispatch) or push a harmless desktop-path documentation change to trigger it. Verify both jobs and the 0.2.3 installer artifact. Then install 0.2.3 on the Windows laptop and perform one pairing attempt; use its exact diagnostic message to isolate the remaining issue. Keep Production unchanged.
