@@ -23,9 +23,9 @@ The first device capability is only `filesystem.read_metadata`. This prototype d
 A GitHub Actions workflow builds the Windows NSIS installer on a hosted Windows runner, so the user's low-memory laptop does not need to compile Electron.
 
 1. Open the repository's **Actions** tab.
-2. Open **Windows Companion Build** for branch `raza-tech-ai-unified-agent`.
+2. Open **Windows Companion Build** for branch `fix-desktop-pairing-diagnostics` (or the unified development branch).
 3. When both jobs succeed, download the `raza-tech-ai-windows-installer` artifact.
-4. Extract the artifact ZIP and run `RAZA-TECH-AI-Setup-0.2.1.exe`.
+4. Extract the artifact ZIP and run the setup file named for the version shown in `desktop/package.json`.
 
 For developer testing, install Node.js LTS, open PowerShell in this `desktop` folder, run `npm.cmd install`, then `npm.cmd start`.
 
