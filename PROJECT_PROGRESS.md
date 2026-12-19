@@ -183,3 +183,20 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Verified artifact `raza-tech-ai-windows-installer`, artifact ID `17308010533`, size about 102 MB, created 2026-12-19 and expires 2027-01-02.
 - Installer build is complete, but it has not yet been installed/tested on the user's Windows laptop. Pairing itself remains unverified.
 - Next step: user downloads artifact ZIP from GitHub Actions run #8, extracts it, runs `RAZA-TECH-AI-Setup-0.2.3.exe`, then makes one fresh pairing attempt using Dashboard-generated code. Read only the diagnostic error text; never ask user to share the pairing code or device token.
+
+
+## Mobile continuation and installer CI update (2026-12-19)
+- User confirmed the correct Dashboard Preview URL remains https://raza-ai-business-manager-mgf05ckrw-raza-technologies-ai.vercel.app/ . Do not ask them to re-enter or change this URL.
+- User opened the Dashboard on a mobile browser and successfully generated a fresh pairing code. The code is sensitive and must not be requested or pasted into chat.
+- Mobile Dashboard access can create the one-time code and inspect the device list, but it cannot complete Windows companion pairing by itself. The code exchange and secure DPAPI-backed credential storage run inside the Windows Electron companion.
+- GitHub Actions workflow was updated to Node.js 24-compatible action releases. Run #9 (ID 50483274901) on branch `fix-desktop-pairing-diagnostics`, commit `f598b3080bec8f17eca36ae201aa213a1aa6851b`, completed SUCCESS. Both `syntax` and `windows-installer` jobs passed.
+- Verified artifact `raza-tech-ai-windows-installer`, ID `17307987281`, size 102,016,114 bytes (~102 MB), expires 2027-01-02. Package version is 0.2.3. This is a hosted Windows build artifact; it has not been installed or tested on the user's Windows laptop.
+- The latest web Preview deployment previously verified is READY at https://raza-ai-business-manager-77uqf76zt-raza-technologies-ai.vercel.app/ for commit `59b4495dd11c0ef4184a4a8ffb65422e1d0c22d6`. The diagnostic desktop app default URL remains the user's confirmed Preview endpoint ending `mgf05ckrw`.
+- Pairing, heartbeat/online state, and revoke are still NOT VERIFIED on the user's Windows laptop. No local filesystem operations, shell commands, mouse/keyboard control, or remote desktop actions are enabled.
+- Chrome connector remains unconnected; no browser tab control has been verified.
+
+## Next exact step (current)
+1. If continuing on mobile only, refresh the Dashboard device list after code generation and confirm no Windows device is registered yet; do not treat code generation as pairing.
+2. To finish end-to-end pairing, the 0.2.3 installer must be run on the Windows laptop. The installer artifact is available from GitHub Actions run #9; Microsoft Store is not required.
+3. After the Windows app is installed, use a newly generated Dashboard code and the confirmed Preview URL, then inspect the diagnostic error if pairing fails.
+4. Verify a registered device and heartbeat in Dashboard before marking pairing complete. Keep Production unchanged and all local write/automation capabilities disabled until security tests pass.
