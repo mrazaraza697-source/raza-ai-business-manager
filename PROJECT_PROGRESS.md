@@ -200,3 +200,19 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 2. To finish end-to-end pairing, the 0.2.3 installer must be run on the Windows laptop. The installer artifact is available from GitHub Actions run #9; Microsoft Store is not required.
 3. After the Windows app is installed, use a newly generated Dashboard code and the confirmed Preview URL, then inspect the diagnostic error if pairing fails.
 4. Verify a registered device and heartbeat in Dashboard before marking pairing complete. Keep Production unchanged and all local write/automation capabilities disabled until security tests pass.
+
+
+## Continuation audit (2026-12-20)
+- Re-read canonical `main`: `api/router.js` does not import or register `device-control`. A request routed through the current `main` shared router with `handler=device-control` therefore returns the router's `API route not found` 404. The existing `agent-control.js` is for business AI jobs and is not a device-pairing substitute.
+- Confirmed the isolated branch `fix-desktop-pairing-diagnostics` is 62 commits ahead of `main` and 0 behind at this audit. Its `api/router.js` registers `device-control`; it explicitly lets only `pair-exchange` and `heartbeat` use their own device credentials, while owner dashboard actions retain Supabase user-session authentication.
+- Confirmed that branch contains `lib/handlers/device-control.js`, `api/device-control.js`, the Windows `desktop/` companion source, and the existing progress document. The handler implements 5-minute one-time hashed pairing codes, hashed device credentials, heartbeat, owner device listing, and revocation. Heartbeat currently returns an empty command list; no remote file/OS command execution is implemented.
+- Read-only inspection of the active Supabase project `wdxqnoyjclplrgtudqfp` confirms `agent_pairing_codes` and `agent_devices` already exist with RLS enabled. Their current row counts are 13 and 3 respectively. No pairing/device database function was found; the current handler uses the server-side REST API and service-role credential.
+- The latest user-reported pairing attempt reached Vercel Deployment Protection and returned HTTP 401 from a protected Preview hostname. This is distinct from the missing-handler 404 on canonical `main`: a protected Preview can reject the request before application code executes.
+- Vercel project/deployment inspection through the connected Vercel API returned 403 Forbidden in this continuation, so the current live deployment/source mapping could not be independently re-verified. Do not infer that a branch Preview is public or change Production settings based on this failed inspection.
+- No code, database, environment variable, Vercel setting, Production alias, or deployment was changed during this audit.
+
+## Next exact step (2026-12-20)
+1. Restore/obtain authorized Vercel project inspection or inspect the canonical Vercel project in the user's browser to identify the exact deployment and its Deployment Protection setting. Do not disable Production protection or expose a bypass secret in the desktop app.
+2. Keep the existing isolated branch and its device-control implementation; do not recreate the handler or pairing tables.
+3. Make the tested pairing API reachable by the companion through an appropriately authorized deployment. Then verify the pair-request, pair-exchange, heartbeat/online status, and revoke flow end-to-end using a fresh one-time code. Do not ask the user to share the code or device token.
+4. Keep Production unchanged and local filesystem writes, shell commands, mouse/keyboard control, and other remote actions disabled until pairing, heartbeat, and revocation tests pass.
