@@ -112,7 +112,7 @@ export default async function handler(req, res) {
     // Pair exchange and device heartbeat use their own one-time/device credentials.
     // Every dashboard-side device action still requires a normal Supabase user session.
     const deviceAction = name === "device-control" ? String(req.query.action || "") : "";
-    const deviceAuthenticatedAction = ["pair-exchange", "heartbeat"].includes(deviceAction);
+    const deviceAuthenticatedAction = ["pair-exchange", "heartbeat", "complete"].includes(deviceAction);
     if (deviceAuthenticatedAction) return await selectedHandler(req, res);
 
     const user = await verifyUser(req);
