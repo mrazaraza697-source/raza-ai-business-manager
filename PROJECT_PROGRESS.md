@@ -266,3 +266,13 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - All changes remain on isolated branch `fix-desktop-pairing-diagnostics`. Production deployment and aliases were not changed.
 - **Not yet verified:** CI syntax/build completion, Preview deployment readiness, migration application, live request/approval/poll/local-consent/result flow, command expiry, and revoked-device rejection.
 - Next: verify CI and Preview; obtain explicit approval before applying the additive queue migration to the shared Supabase project; then install/test the 0.2.4 Windows companion and perform an end-to-end metadata request. Do not mark remote task execution complete before that test.
+
+
+## Device command completion endpoint correction (2026-12-20)
+- Found that the device-token-authenticated `complete` action had accidentally been nested inside the `pair-request` branch, making command result submission unreachable for real `action=complete` requests.
+- Moved the complete-action handler to the top level of `lib/handlers/device-control.js`, alongside the other device-authenticated actions. Existing device-token validation, active-device/revocation check, command/device binding, running-status and expiry checks, result shape validation, and 24 KB bound are preserved.
+- Change committed on isolated branch `fix-desktop-pairing-diagnostics`: `fb7d7ca7d6bbffa8fc6155388518e014df858bcf`.
+- Latest Vercel Preview for this commit was observed as QUEUED at https://raza-ai-business-manager-8lli3ac27-raza-technologies-ai.vercel.app/ . No Production deployment or alias changed.
+- GitHub Actions run lookup did not yet return a run for this commit; syntax/build verification remains pending.
+- The additive `supabase/device-command-queue.sql` migration remains unapplied to the shared Supabase project. The Dashboard queue actions will not work until the owner explicitly approves applying this migration.
+- Next: verify Preview build and CI, then request owner approval before applying the additive Supabase queue migration; after migration, test request → owner approval → local Windows consent → metadata result → Dashboard display, including expiry and revoked-device cases.
