@@ -16,6 +16,80 @@ let authSession = null;
 
 const deviceCredentialFile = () => path.join(app.getPath("userData"), "device-credential.bin");
 const approvedFolderRoots = new Set();
+let deviceCommandInFlight = false;
+
+async function listApprovedFolderMetadata(folder) {
+  if (typeof folder !== "string" || !folder.trim()) throw new Error("Pehle Choose folder se folder select karein.");
+  const root = path.resolve(folder);
+  if (!approvedFolderRoots.has(root)) throw new Error("Security check: folder ko is app session mein dobara Choose folder se select karein.");
+  const rootInfo = await lstat(root);
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("Selected path ek safe folder nahi hai.");
+  const entries = await readdir(root, { withFileTypes: true });
+  const items = [];
+  for (const entry of entries.slice(0, 100)) {
+    if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+    const fullPath = path.join(root, entry.name);
+    try {
+      const info = await lstat(fullPath);
+      if (info.isSymbolicLink()) continue;
+      items.push({
+        name: entry.name.slice(0, 255),
+        type: info.isDirectory() ? "Folder" : info.isFile() ? "File" : "Other",
+        sizeBytes: info.isFile() ? info.size : null,
+        modifiedAt: info.mtime.toISOString()
+      });
+    } catch { /* Ignore entries that disappear or become inaccessible during listing. */ }
+  }
+  return { folderName: path.basename(root), count: items.length, truncated: entries.length > 100, items };
+}
+
+async function processDeviceCommand(record, command) {
+  if (deviceCommandInFlight) return;
+  deviceCommandInFlight = true;
+  let outcome = "failed", result = null, errorText = "";
+  try {
+    if (command?.type !== "list_folder_metadata") throw new Error("Unsupported device command.");
+    const roots = Array.from(approvedFolderRoots);
+    if (!roots.length) throw new Error("No folder is approved in this app session. Open File Search and choose a folder first.");
+    let selectedRoot = roots[0];
+    const buttons = roots.map((_, index) => "Use folder " + (index + 1));
+    buttons.push("Deny");
+    const folderLines = roots.map((root, index) => (index + 1) + ". " + root).join("\n");
+    const prompt = await dialog.showMessageBox(mainWindow || undefined, {
+      type: "question",
+      title: "RAZA TECH AI — Local permission required",
+      message: "Dashboard owner ne read-only folder metadata request bheji hai. Kya is folder ki names, type, size aur modified dates share karni hain?",
+      detail: folderLines + "\n\nFile contents share nahi honge. Yeh permission sirf is request ke liye hai.",
+      buttons,
+      defaultId: buttons.length - 1,
+      cancelId: buttons.length - 1,
+      noLink: true
+    });
+    if (prompt.response >= roots.length) throw new Error("Local user denied the metadata request.");
+    selectedRoot = roots[prompt.response];
+    result = await listApprovedFolderMetadata(selectedRoot);
+    outcome = "completed";
+  } catch (error) {
+    errorText = String(error?.message || "Metadata request failed.").slice(0, 500);
+  }
+  try {
+    const endpoint = new URL("/api/router?handler=device-control&action=complete", record.apiBaseUrl);
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken },
+      body: JSON.stringify({ command_id: command.id, outcome, result, error: errorText })
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      console.error("Device command result was not accepted:", response.status, data.error || "");
+    }
+  } catch (error) {
+    console.error("Device command result upload failed:", error?.message || "Unknown error");
+  } finally {
+    deviceCommandInFlight = false;
+  }
+}
+
 function validateDeviceApiBase(value) {
   const url = new URL(String(value || DEVICE_API_DEFAULT).trim());
   const host = url.hostname.toLowerCase();
@@ -44,7 +118,10 @@ async function heartbeatPairedDevice() {
   const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken }, body: JSON.stringify({ agent_version: app.getVersion() }) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, message: data.error || "Heartbeat failed." };
-  return { paired: true, online: true, deviceId: data.device_id, capabilities: data.capabilities || [] };
+  if (Array.isArray(data.commands) && data.commands.length) {
+    for (const command of data.commands.slice(0, 1)) await processDeviceCommand(record, command);
+  }
+  return { paired: true, online: true, deviceId: data.device_id, capabilities: data.capabilities || [], pendingCommands: Array.isArray(data.commands) ? data.commands.length : 0 };
 }
 
 function isTrustedSender(event) {
@@ -218,28 +295,7 @@ function registerSafeHandlers() {
 
   ipcMain.handle("raza:list-folder-metadata", async (event, folder) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
-    if (typeof folder !== "string" || !folder.trim()) throw new Error("Pehle Choose folder se folder select karein.");
-    const root = path.resolve(folder);
-    if (!approvedFolderRoots.has(root)) throw new Error("Security check: folder ko is app session mein dobara Choose folder se select karein.");
-    const rootInfo = await lstat(root);
-    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("Selected path ek safe folder nahi hai.");
-    const entries = await readdir(root, { withFileTypes: true });
-    const items = [];
-    for (const entry of entries.slice(0, 100)) {
-      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
-      const fullPath = path.join(root, entry.name);
-      try {
-        const info = await lstat(fullPath);
-        if (info.isSymbolicLink()) continue;
-        items.push({
-          name: entry.name.slice(0, 255),
-          type: info.isDirectory() ? "Folder" : info.isFile() ? "File" : "Other",
-          sizeBytes: info.isFile() ? info.size : null,
-          modifiedAt: info.mtime.toISOString()
-        });
-      } catch { /* Ignore entries that disappear or become inaccessible during listing. */ }
-    }
-    return { folderName: path.basename(root), count: items.length, truncated: entries.length > 100, items };
+    return listApprovedFolderMetadata(folder);
   });
 
   ipcMain.handle("raza:search-files", async (event, folder, query) => {
