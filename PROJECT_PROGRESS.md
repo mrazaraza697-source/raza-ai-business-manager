@@ -216,3 +216,12 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 2. Keep the existing isolated branch and its device-control implementation; do not recreate the handler or pairing tables.
 3. Make the tested pairing API reachable by the companion through an appropriately authorized deployment. Then verify the pair-request, pair-exchange, heartbeat/online status, and revoke flow end-to-end using a fresh one-time code. Do not ask the user to share the code or device token.
 4. Keep Production unchanged and local filesystem writes, shell commands, mouse/keyboard control, and other remote actions disabled until pairing, heartbeat, and revocation tests pass.
+
+
+## Windows pairing endpoint alignment (2026-12-20)
+- Inspected the Windows companion source and confirmed both `desktop/main.js` and `desktop/index.html` still defaulted to the older Preview deployment hostname ending `mgf05ckrw`.
+- Verified through Vercel that the canonical project `raza-ai-business-manager` (project ID `prj_5Ilbkn7F80ZF9e4GU2eQnKncvcYM`) has a READY Preview deployment for branch `fix-desktop-pairing-diagnostics`, commit `b9aefdb`, and its branch alias is `https://raza-ai-business-manager-git-fix-de-55bbba-raza-technologies-ai.vercel.app`.
+- Read the canonical Vercel project settings: project-level password protection, SSO protection, and trusted-IP protection are disabled. This does not alone prove the API exchange succeeds; pair-request, pair-exchange, heartbeat and revoke still require end-to-end testing.
+- Updated the desktop main-process fallback URL and the visible Connect Dashboard URL field to the canonical project's current diagnostics-branch alias. URL validation already allows this RAZA-owned Vercel hostname pattern.
+- Commits: `f05e8cf` (main-process default) and `d505ee5` (UI default). Changes are on the isolated diagnostics branch only. Production alias and Production deployment were not changed.
+- Next: wait for the Preview deployment from `d505ee5` to become READY; then update the Windows companion locally/install a fresh build and test pairing with a new code without sharing the code in chat. Confirm Dashboard device listing and heartbeat before considering pairing complete.
