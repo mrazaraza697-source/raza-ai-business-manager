@@ -7,6 +7,10 @@ on:
       - fix-desktop-pairing-diagnostics
     paths:
       - "desktop/**"
+      - "api/router.js"
+      - "lib/handlers/device-control.js"
+      - "index.html"
+      - "supabase/device-command-queue.sql"
       - ".github/workflows/desktop-check.yml"
       - ".github/workflows/windows-companion-build.yml"
   workflow_dispatch:
@@ -26,6 +30,8 @@ jobs:
           node --check desktop/main.js
           node --check desktop/preload.cjs
           node --check desktop/renderer.js
+          node --check api/router.js
+          node --check lib/handlers/device-control.js
 
   windows-installer:
     runs-on: windows-latest
