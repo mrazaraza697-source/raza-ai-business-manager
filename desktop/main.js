@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
+import { readdir, readFile, writeFile, mkdir, lstat } from "node:fs/promises";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
@@ -15,6 +15,7 @@ let mainWindow;
 let authSession = null;
 
 const deviceCredentialFile = () => path.join(app.getPath("userData"), "device-credential.bin");
+const approvedFolderRoots = new Set();
 function validateDeviceApiBase(value) {
   const url = new URL(String(value || DEVICE_API_DEFAULT).trim());
   const host = url.hostname.toLowerCase();
@@ -210,7 +211,35 @@ function registerSafeHandlers() {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     const result = await dialog.showOpenDialog(mainWindow, { title: "Choose a folder to search", properties: ["openDirectory"] });
     if (result.canceled || !result.filePaths[0]) return null;
-    return result.filePaths[0];
+    const selected = path.resolve(result.filePaths[0]);
+    approvedFolderRoots.add(selected);
+    return selected;
+  });
+
+  ipcMain.handle("raza:list-folder-metadata", async (event, folder) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    if (typeof folder !== "string" || !folder.trim()) throw new Error("Pehle Choose folder se folder select karein.");
+    const root = path.resolve(folder);
+    if (!approvedFolderRoots.has(root)) throw new Error("Security check: folder ko is app session mein dobara Choose folder se select karein.");
+    const rootInfo = await lstat(root);
+    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("Selected path ek safe folder nahi hai.");
+    const entries = await readdir(root, { withFileTypes: true });
+    const items = [];
+    for (const entry of entries.slice(0, 100)) {
+      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+      const fullPath = path.join(root, entry.name);
+      try {
+        const info = await lstat(fullPath);
+        if (info.isSymbolicLink()) continue;
+        items.push({
+          name: entry.name.slice(0, 255),
+          type: info.isDirectory() ? "Folder" : info.isFile() ? "File" : "Other",
+          sizeBytes: info.isFile() ? info.size : null,
+          modifiedAt: info.mtime.toISOString()
+        });
+      } catch { /* Ignore entries that disappear or become inaccessible during listing. */ }
+    }
+    return { folderName: path.basename(root), count: items.length, truncated: entries.length > 100, items };
   });
 
   ipcMain.handle("raza:search-files", async (event, folder, query) => {
