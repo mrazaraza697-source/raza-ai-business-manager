@@ -3055,7 +3055,12 @@ async function refreshRazaDevices() {
     const result = await razaDeviceApi("list");
     const devices = Array.isArray(result.devices) ? result.devices : [];
     const active = devices.filter(device => device.status === "active");
-    summary.textContent = active.length + " active device(s)";
+    const now = Date.now();
+    const online = active.filter(device => {
+      const lastSeen = Date.parse(device.last_seen_at || "");
+      return Number.isFinite(lastSeen) && now - lastSeen >= -30000 && now - lastSeen <= 2 * 60 * 1000;
+    });
+    summary.textContent = active.length + " authorized · " + online.length + " online";
     list.replaceChildren();
     if (!devices.length) {
       const empty = document.createElement("div");
@@ -3071,8 +3076,16 @@ async function refreshRazaDevices() {
         details.style.minWidth = "0";
         const name = document.createElement("strong");
         name.textContent = device.device_name || "Windows device";
+        const lastSeen = Date.parse(device.last_seen_at || "");
+        const isOnline = device.status === "active" && Number.isFinite(lastSeen) && now - lastSeen >= -30000 && now - lastSeen <= 2 * 60 * 1000;
         const state = document.createElement("span");
-        state.textContent = device.status === "active" ? "Active • " + (device.last_seen_at ? "Last seen " + new Date(device.last_seen_at).toLocaleString() : "Not connected yet") : "Revoked";
+        state.textContent = device.status !== "active"
+          ? "Revoked"
+          : isOnline
+            ? "Online · Last seen " + new Date(lastSeen).toLocaleString()
+            : device.last_seen_at
+              ? "Access active · Last seen " + new Date(lastSeen).toLocaleString()
+              : "Paired · heartbeat not received yet";
         const caps = document.createElement("span");
         caps.textContent = "Permissions: " + (Array.isArray(device.capabilities) ? device.capabilities.join(", ") : "none");
         details.append(name, state, caps);
