@@ -236,3 +236,16 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Commits: `dcd5616416158d75ae610b8f9b97a343b7b57255` (main process), `305b4799283d3e4307b0183ba90a1b193296e177` (UI), `34fc027e762b1c6d77eb0f5e109fe2c739c64854` (renderer), preload bridge also updated in the same branch.
 - **Not yet verified:** local Electron runtime test, JavaScript syntax checks, and Vercel Preview deployment. Do not mark this feature complete until the user pulls the branch and confirms the metadata listing on a selected test folder.
 - Next exact step: add/confirm automated syntax checks for the changed desktop files, inspect workflow result, then ask the user to pull and test the new File Search action.
+
+
+## Master continuation checkpoint (2026-12-20, user-confirmed Windows session)
+- User confirmed the Windows Electron app launches and the existing RAZA account login succeeds.
+- User confirmed the Connect Dashboard screen reports: `Connected · RAZA-Windows-PC · Permissions: filesystem.read_metadata`. The Dashboard device list reports `RAZA-Windows-PC` as Active, with the last-seen value shown as `12/20/2026, 8:33:05 AM`.
+- Treat this as a successful user-visible pairing/connection state, but do not overstate continuous heartbeat freshness: the displayed last-seen value has not yet been shown advancing in a later refresh.
+- The companion's current `heartbeatPairedDevice()` sends an authenticated heartbeat and receives capabilities plus `commands: []`. This is a connection/status channel only; it cannot yet receive or execute Dashboard tasks.
+- The existing Windows File Search is a local, user-initiated read-only feature: the user chooses a folder, then searches file/folder names. The implementation limits traversal to depth 5 and 500 results, and skips hidden folders plus `node_modules`, `.git`, `.next`, `dist`, and `build`. It is not yet remotely callable from the Dashboard.
+- The app has no remote command queue or task-result channel for `agent_devices`. Do not claim that AI tasks can currently control or inspect the laptop remotely.
+- Current source branch: `fix-desktop-pairing-diagnostics`. User successfully fast-forwarded local source from `b9aefdb` to `a1de373`; local Electron app opened and logged in successfully after that pull. The endpoint-alignment changes remain isolated from Production.
+- Security posture remains: only `filesystem.read_metadata`; no file writes/deletes, arbitrary shell execution, app launching, mouse/keyboard control, or browser control.
+- Next engineering objective: design and implement an additive, owner-authenticated, device-scoped command/result queue with strict allowlisted read-only metadata operation(s), expiry, replay protection, bounded payload/result sizes, audit status, and revocation checks. Start with a user-selected/explicitly allowed folder scope; do not allow arbitrary absolute paths. Add tests and verify on Preview before any Production merge.
+- Validation still required: confirm the Dashboard last-seen timestamp advances after a heartbeat interval; test a read-only metadata request end-to-end; verify revoked credentials stop polling. Keep Production unchanged.
