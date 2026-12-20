@@ -159,3 +159,12 @@ After Vercel's 24-hour deployment quota resets, deploy the latest isolated branc
 2. Use the new 0.2.2 installer on the user's Windows laptop (per-user install; no admin permission should be needed by default).
 3. Open the READY Preview Dashboard above, sign in, generate a fresh one-time pairing code, and pair the desktop app using that exact same Preview base URL and device name `RAZA-Windows-PC`.
 4. Verify the Dashboard shows the device online, heartbeat updates, and owner-side revoke disables the device. Only then proceed to read-only file search tests. Keep Production unchanged.
+
+
+## Windows device status clarification (2026-12-20)
+- Read-only Supabase inspection found two active agent_devices records with the same display name RAZA-Windows-PC, both Windows and both limited to filesystem.read_metadata. Their last heartbeat timestamps differed by about four minutes. No device was revoked or modified.
+- Confirmed the dashboard previously counted every database row with status=active as an active device, even if its heartbeat was stale. This could mislead the owner into thinking every authorized record was currently online.
+- Updated the existing Windows Device panel on this isolated branch to show separate counts for authorized devices and online devices. Online is defined as a heartbeat within the last two minutes (with a small clock-skew allowance); stale but still authorized records remain visible as Access active · Last seen ... and retain the explicit owner-side revoke control.
+- Source change commit: 6126d487de14660a269c4985ea1840feca63ee00 on raza-tech-ai-unified-agent.
+- Status: source committed; Preview deployment and browser QA are pending. Production remains unchanged. Do not revoke either same-name record without the owner's explicit selection.
+- Next: verify the Preview for this commit becomes READY, inspect the Windows Device panel, then verify one recent heartbeat appears as Online while the older registration is shown as access-active/stale. Pairing and remote filesystem actions remain limited to the existing read-only metadata capability.
