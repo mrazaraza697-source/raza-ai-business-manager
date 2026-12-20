@@ -249,3 +249,20 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Security posture remains: only `filesystem.read_metadata`; no file writes/deletes, arbitrary shell execution, app launching, mouse/keyboard control, or browser control.
 - Next engineering objective: design and implement an additive, owner-authenticated, device-scoped command/result queue with strict allowlisted read-only metadata operation(s), expiry, replay protection, bounded payload/result sizes, audit status, and revocation checks. Start with a user-selected/explicitly allowed folder scope; do not allow arbitrary absolute paths. Add tests and verify on Preview before any Production merge.
 - Validation still required: confirm the Dashboard last-seen timestamp advances after a heartbeat interval; test a read-only metadata request end-to-end; verify revoked credentials stop polling. Keep Production unchanged.
+
+## Owner-approved Windows metadata command queue foundation (2026-12-20)
+- Added an additive SQL migration file at `supabase/device-command-queue.sql` for a dedicated `agent_device_commands` table. The table constrains command types to `list_folder_metadata`, requires an empty payload (no remote path input), enables RLS, and grants table access only to the server `service_role`.
+- **The migration file has NOT been applied to the shared Supabase project.** Existing pairing/device tables were left untouched. The queue endpoints will report unavailable until the additive table is applied; heartbeat catches queue lookup errors so existing device online status remains available.
+- Extended `lib/handlers/device-control.js`:
+  - Owner-authenticated `request-metadata` creates a 10-minute `pending_approval` request for an active device owned by the signed-in user.
+  - Owner-authenticated `approve-command` and `reject-command` enforce a one-way pending-approval transition.
+  - Owner-authenticated `commands` returns the latest 20 request/result records.
+  - Device-token-authenticated `complete` accepts only bounded metadata result objects (maximum 100 items / 24 KB) and only for a currently running command assigned to that device.
+  - Heartbeat claims at most one approved, unexpired command using a conditional status update.
+- Updated `api/router.js` so only the device-token-authenticated `complete` action joins pair-exchange and heartbeat in the device-authenticated route bypass. Dashboard command creation/approval/listing still require a Supabase owner session.
+- Added Dashboard controls to request metadata, separately approve/reject pending requests, and display bounded device results using text-only rendering.
+- Updated Windows companion heartbeat handling to receive the allowlisted command, show a native local-consent dialog, and run metadata only against a folder explicitly selected through the local Choose folder dialog in the current app session. No path is accepted from the Dashboard. Each remote request requires local user approval; denial/no selected folder returns a failed result. File contents, writes, deletes, shell commands, app launching, mouse/keyboard control, and screen capture remain outside this queue.
+- Bumped Windows companion package version to `0.2.4`. Updated the Windows build workflow to syntax-check `desktop/main.js`, `desktop/preload.cjs`, `desktop/renderer.js`, `api/router.js`, and `lib/handlers/device-control.js`, and to trigger for relevant API/dashboard/migration paths.
+- All changes remain on isolated branch `fix-desktop-pairing-diagnostics`. Production deployment and aliases were not changed.
+- **Not yet verified:** CI syntax/build completion, Preview deployment readiness, migration application, live request/approval/poll/local-consent/result flow, command expiry, and revoked-device rejection.
+- Next: verify CI and Preview; obtain explicit approval before applying the additive queue migration to the shared Supabase project; then install/test the 0.2.4 Windows companion and perform an end-to-end metadata request. Do not mark remote task execution complete before that test.
