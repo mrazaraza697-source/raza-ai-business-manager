@@ -231,7 +231,7 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Added a local read-only folder metadata listing action to the existing Electron companion's File Search page.
 - The user must select a folder through the native Choose folder dialog in the current app session; the main process remembers only those approved folder roots for the session.
 - Added IPC validation in the Electron main process, rejects unapproved paths and symlink roots/entries, lists at most 100 immediate children, and returns only name, type, file size, and modified timestamp. It does not read file contents, modify files, execute commands, or transmit metadata to the server.
-- Exposed the action through the isolated preload bridge and added a File Search UI button.
+- Exposed the action through the isolated preload bridge and added a File Search UI button. The button becomes available only after the user selects a folder using the native picker; this was corrected in commit `21a257269be7bf449ec1463232730f1234f9ee9c`.
 - Changes are on `fix-desktop-pairing-diagnostics`; Production remains unchanged.
 - Commits: `dcd5616416158d75ae610b8f9b97a343b7b57255` (main process), `305b4799283d3e4307b0183ba90a1b193296e177` (UI), `34fc027e762b1c6d77eb0f5e109fe2c739c64854` (renderer), preload bridge also updated in the same branch.
 - **Not yet verified:** local Electron runtime test, JavaScript syntax checks, and Vercel Preview deployment. Do not mark this feature complete until the user pulls the branch and confirms the metadata listing on a selected test folder.
