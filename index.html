@@ -230,6 +230,11 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
             <button class="btn btn-secondary btn-small" type="button" id="copyRazaPairingCode">Copy code</button>
           </div>
           <div id="razaDeviceList" aria-live="polite"><p class="hint">Login ke baad paired devices load honge.</p></div>
+          <div class="activity-card" style="margin-top:12px;padding:12px">
+            <strong>Windows read-only task approvals</strong>
+            <p class="hint">Request create karne ke baad alag se Approve karna hoga. Windows par local confirmation bhi zaroori hai.</p>
+            <div id="razaDeviceCommandList" aria-live="polite"><p class="hint">No device requests loaded.</p></div>
+          </div>
           <p class="hint" id="razaDeviceUpdated">Local Windows access abhi active nahi hai.</p>
         </article>
       </section>
@@ -3044,6 +3049,91 @@ async function generateRazaPairingCode() {
     button.textContent = "＋ Generate pairing code";
   }
 }
+async function requestRazaMetadata(deviceId, button) {
+  if (!confirm("Is Windows device se read-only folder metadata request create karein? Is mein file names, type, size aur modified date shamil honge; file contents nahi.")) return;
+  button.disabled = true;
+  try {
+    const created = await razaDeviceApi("request-metadata", "POST", { device_id: deviceId });
+    alert("Request create ho gayi. Ab Windows Device approvals mein Approve dabayein.");
+    await loadRazaDeviceCommands();
+  } catch (error) {
+    alert("Request create nahi hui: " + error.message);
+  } finally { button.disabled = false; }
+}
+
+async function decideRazaDeviceCommand(commandId, decision, button) {
+  const approved = decision === "approve";
+  const prompt = approved
+    ? "Approve karne par paired Windows PC ko ek read-only metadata request milegi. PC par user ki local confirmation bhi zaroori hogi. Approve karein?"
+    : "Is metadata request ko reject kar dein?";
+  if (!confirm(prompt)) return;
+  button.disabled = true;
+  try {
+    await razaDeviceApi(approved ? "approve-command" : "reject-command", "POST", { command_id: commandId });
+    await loadRazaDeviceCommands();
+  } catch (error) {
+    alert("Request update nahi hui: " + error.message);
+    button.disabled = false;
+  }
+}
+
+async function loadRazaDeviceCommands() {
+  const list = document.getElementById("razaDeviceCommandList");
+  if (!list || !window.razaSupabase?.auth) return;
+  try {
+    const response = await razaDeviceApi("commands");
+    const commands = Array.isArray(response.commands) ? response.commands : [];
+    list.replaceChildren();
+    if (!commands.length) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Abhi koi remote metadata request nahi hai.";
+      list.append(empty);
+      return;
+    }
+    commands.forEach(command => {
+      const card = document.createElement("div");
+      card.className = "activity-empty";
+      card.style.margin = "8px 0";
+      const title = document.createElement("strong");
+      title.textContent = "Read-only folder metadata";
+      const state = document.createElement("span");
+      const expired = new Date(command.expires_at).getTime() <= Date.now() && ["pending_approval","approved","running"].includes(command.status);
+      state.textContent = "Status: " + (expired ? "Expired" : command.status.replaceAll("_"," ")) + " · Created " + new Date(command.created_at).toLocaleString();
+      card.append(title, state);
+      if (command.status === "pending_approval" && !expired) {
+        const approve = document.createElement("button");
+        approve.className = "btn btn-small";
+        approve.type = "button";
+        approve.textContent = "Approve";
+        approve.addEventListener("click", () => decideRazaDeviceCommand(command.id, "approve", approve));
+        const reject = document.createElement("button");
+        reject.className = "btn btn-secondary btn-small";
+        reject.type = "button";
+        reject.textContent = "Reject";
+        reject.addEventListener("click", () => decideRazaDeviceCommand(command.id, "reject", reject));
+        card.append(approve, reject);
+      }
+      if (command.error) {
+        const error = document.createElement("p");
+        error.className = "hint";
+        error.textContent = command.error;
+        card.append(error);
+      }
+      if (command.result) {
+        const result = document.createElement("pre");
+        result.style.whiteSpace = "pre-wrap";
+        result.style.overflowWrap = "anywhere";
+        result.textContent = JSON.stringify(command.result, null, 2);
+        card.append(result);
+      }
+      list.append(card);
+    });
+  } catch (error) {
+    list.textContent = "Command approvals load nahi hue: " + error.message;
+  }
+}
+
 async function refreshRazaDevices() {
   const list = document.getElementById("razaDeviceList");
   const summary = document.getElementById("razaLocalDeviceSummary");
@@ -3078,6 +3168,12 @@ async function refreshRazaDevices() {
         details.append(name, state, caps);
         item.append(details);
         if (device.status === "active") {
+          const request = document.createElement("button");
+          request.className = "btn btn-small";
+          request.type = "button";
+          request.textContent = "Request read-only metadata";
+          request.addEventListener("click", () => requestRazaMetadata(device.id, request));
+          item.append(request);
           const revoke = document.createElement("button");
           revoke.className = "btn btn-secondary btn-small";
           revoke.type = "button";
@@ -3099,6 +3195,7 @@ async function refreshRazaDevices() {
       });
     }
     updated.textContent = "Last checked: " + new Date().toLocaleTimeString();
+    await loadRazaDeviceCommands();
   } catch (error) {
     summary.textContent = "Device list unavailable";
     list.textContent = "Device list load nahi hui: " + error.message;
