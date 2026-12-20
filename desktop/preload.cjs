@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("razaDesktop", {
   captureScreen: () => ipcRenderer.invoke("raza:screen-snapshot"),
   chooseFolder: () => ipcRenderer.invoke("raza:choose-folder"),
   searchFiles: (folder, query) => ipcRenderer.invoke("raza:search-files", folder, query),
+  listFolderMetadata: (folder) => ipcRenderer.invoke("raza:list-folder-metadata", folder),
   login: (email, password) => ipcRenderer.invoke("raza:auth-login", email, password),
   logout: () => ipcRenderer.invoke("raza:auth-logout"),
   pairDevice: (code, deviceName, apiBaseUrl) => ipcRenderer.invoke("raza:device-pair", code, deviceName, apiBaseUrl),
