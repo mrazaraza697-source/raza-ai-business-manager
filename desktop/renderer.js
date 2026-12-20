@@ -61,6 +61,22 @@ if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang=PREFE
 $("choose").addEventListener("click",async()=>{try{const folder=await window.razaDesktop.chooseFolder();if(!folder)return;selectedFolder=folder;$("folder").textContent=folder;$("status").textContent="Folder selected. Enter a name to search.";$("results").replaceChildren();}catch(error){$("status").textContent=error.message;}});
 async function runSearch(){if(!selectedFolder){$("status").textContent="Please choose a folder first.";return;}const query=$("query").value.trim();if(!query){$("status").textContent="Enter a file or folder name.";return;}$("search").disabled=true;$("status").textContent="Searching...";$("results").replaceChildren();try{const results=await window.razaDesktop.searchFiles(selectedFolder,query);for(const item of results){const li=document.createElement("li"),title=document.createElement("strong"),loc=document.createElement("span");title.textContent=item.type+": "+item.name;loc.textContent=item.path;li.append(title,loc);$("results").append(li);} $("status").textContent=results.length?results.length+" result(s) found.":"No matching names found.";}catch(error){$("status").textContent=error.message;}finally{$("search").disabled=false;}}
 $("search").addEventListener("click",runSearch);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")runSearch();});
+$("listMetadata").addEventListener("click",async()=>{
+  if(!selectedFolder){$("status").textContent="Pehle Choose folder dabayein.";return;}
+  $("listMetadata").disabled=true;$("status").textContent="Read-only metadata list ho rahi hai...";$("results").replaceChildren();
+  try{
+    const result=await window.razaDesktop.listFolderMetadata(selectedFolder);
+    for(const item of result.items){
+      const li=document.createElement("li"),title=document.createElement("strong"),detail=document.createElement("span");
+      title.textContent=item.type+": "+item.name;
+      const size=item.sizeBytes===null?"": " · "+item.sizeBytes.toLocaleString()+" bytes";
+      detail.textContent="Modified: "+new Date(item.modifiedAt).toLocaleString()+size;
+      li.append(title,detail);$("results").append(li);
+    }
+    $("status").textContent=result.count+" item(s) listed in "+result.folderName+". "+(result.truncated?"First 100 items shown.":"Names, type, size and modified date only; file contents were not read.");
+  }catch(error){$("status").textContent=error.message||"Metadata listing failed.";}
+  finally{$("listMetadata").disabled=false;}
+});
 
 
 function makeEntry(title, detail, actions = []) {
