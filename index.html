@@ -3099,10 +3099,11 @@ async function loadRazaDeviceCommands() {
       const title = document.createElement("strong");
       title.textContent = "Read-only folder metadata";
       const state = document.createElement("span");
-      const expired = new Date(command.expires_at).getTime() <= Date.now() && ["pending_approval","approved","running"].includes(command.status);
-      state.textContent = "Status: " + (expired ? "Expired" : command.status.replaceAll("_"," ")) + " · Created " + new Date(command.created_at).toLocaleString();
+      // The server is the authority for expiry. Do not hide approval buttons
+      // using the Windows/browser clock, which may be out of sync with UTC.
+      state.textContent = "Status: " + command.status.replaceAll("_"," ") + " · Created " + new Date(command.created_at).toLocaleString();
       card.append(title, state);
-      if (command.status === "pending_approval" && !expired) {
+      if (command.status === "pending_approval") {
         const approve = document.createElement("button");
         approve.className = "btn btn-small";
         approve.type = "button";
@@ -3114,13 +3115,6 @@ async function loadRazaDeviceCommands() {
         reject.textContent = "Reject";
         reject.addEventListener("click", () => decideRazaDeviceCommand(command.id, "reject", reject));
         card.append(approve, reject);
-      } else if (expired && command.status === "pending_approval" && command.device_id) {
-        const again = document.createElement("button");
-        again.className = "btn btn-small";
-        again.type = "button";
-        again.textContent = "Request again";
-        again.addEventListener("click", () => requestRazaMetadata(command.device_id, again));
-        card.append(again);
       }
       if (command.error) {
         const error = document.createElement("p");
