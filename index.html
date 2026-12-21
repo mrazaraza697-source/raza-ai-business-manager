@@ -231,9 +231,9 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
           </div>
           <div id="razaDeviceList" aria-live="polite"><p class="hint">Login ke baad paired devices load honge.</p></div>
           <div class="activity-card" style="margin-top:12px;padding:12px">
-            <strong>Windows read-only task approvals</strong>
-            <p class="hint">Request create karne ke baad alag se Approve karna hoga. Windows par local confirmation bhi zaroori hai.</p>
-            <div id="razaDeviceCommandList" aria-live="polite"><p class="hint">No device requests loaded.</p></div>
+            <div class="section-title" style="margin-bottom:8px"><strong>Windows read-only task approvals</strong><button class="btn btn-secondary btn-small" type="button" id="refreshRazaDeviceCommands">↻ Refresh approvals</button></div>
+            <p class="hint">Pending request par Approve karein. Expired request ke liye Request again dabayein. Windows par local confirmation bhi zaroori hai.</p>
+            <div id="razaDeviceCommandList" aria-live="polite"><p class="hint">Login ke baad approvals load hongi.</p></div>
           </div>
           <p class="hint" id="razaDeviceUpdated">Local Windows access abhi active nahi hai.</p>
         </article>
@@ -3095,6 +3095,7 @@ async function loadRazaDeviceCommands() {
       const card = document.createElement("div");
       card.className = "activity-empty";
       card.style.margin = "8px 0";
+      card.style.flexWrap = "wrap";
       const title = document.createElement("strong");
       title.textContent = "Read-only folder metadata";
       const state = document.createElement("span");
@@ -3113,6 +3114,13 @@ async function loadRazaDeviceCommands() {
         reject.textContent = "Reject";
         reject.addEventListener("click", () => decideRazaDeviceCommand(command.id, "reject", reject));
         card.append(approve, reject);
+      } else if (expired && command.status === "pending_approval" && command.device_id) {
+        const again = document.createElement("button");
+        again.className = "btn btn-small";
+        again.type = "button";
+        again.textContent = "Request again";
+        again.addEventListener("click", () => requestRazaMetadata(command.device_id, again));
+        card.append(again);
       }
       if (command.error) {
         const error = document.createElement("p");
@@ -3214,6 +3222,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const button = document.getElementById("refreshRazaDevices");
   if (button) button.addEventListener("click", refreshRazaDevices);
+  const commandRefreshButton = document.getElementById("refreshRazaDeviceCommands");
+  if (commandRefreshButton) commandRefreshButton.addEventListener("click", loadRazaDeviceCommands);
   refreshRazaDevices();
   window.setInterval(refreshRazaDevices, 60000);
 });
