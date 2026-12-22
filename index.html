@@ -2578,8 +2578,11 @@ document.addEventListener("DOMContentLoaded", loadFacebookAutoReplyStatus);
 
 <script>
 async function agentControlApi(action, method = "GET", body = null) {
+  // Wait for the protected-route auth check to finish before reading the persisted session.
+  if (window.razaAuthReady) await window.razaAuthReady;
   const { data: { session }, error } = await window.razaSupabase.auth.getSession();
-  if (error || !session?.access_token) throw new Error("Pehle RAZA AI account mein login karein.");
+  if (error) throw new Error("Supabase session check failed: " + error.message);
+  if (!session?.access_token) throw new Error("Login session available nahi. Account se logout karke dobara login karein.");
   const response = await fetch("/api/router.js?handler=agent-control&action=" + encodeURIComponent(action), {
     method,
     headers: { "Authorization": "Bearer " + session.access_token, ...(body ? { "Content-Type": "application/json" } : {}) },
