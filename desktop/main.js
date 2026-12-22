@@ -256,8 +256,18 @@ async function readActiveWindowInfo() {
 }
 
 function registerSafeHandlers() {
-  ipcMain.handle("raza:emergency-stop", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    activateEmergencyStop();\n    return { active: true };\n  });
-  ipcMain.handle("raza:emergency-resume", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    if (deviceCommandInFlight) throw new Error("Pehle running action sequence stop/finish hone dein.");\n    emergencyStopActive = false;\n    return { active: false };\n  });
+  ipcMain.handle("raza:emergency-stop", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    activateEmergencyStop();
+    return { active: true };
+  });
+  ipcMain.handle("raza:emergency-resume", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    if (deviceCommandInFlight) throw new Error("Pehle running action sequence stop/finish hone dein.");
+    emergencyStopActive = false;
+    await persistEmergencyStop(false);
+    return { active: false };
+  });
   ipcMain.handle("raza:emergency-status", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    return { active: emergencyStopActive };\n  });
   ipcMain.handle("raza:auth-login", async (event, email, password) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
