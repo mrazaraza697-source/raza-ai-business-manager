@@ -205,3 +205,27 @@ $("pairDevice").addEventListener("click", async () => {
 });
 $("refreshDeviceStatus").addEventListener("click", refreshDevicePairStatus);
 refreshDevicePairStatus();
+\n
+const emergencyStopButton = $("emergencyStop");
+const emergencyResumeButton = $("emergencyResume");
+async function refreshEmergencyStatus() {
+  try {
+    const state = await window.razaDesktop.emergencyStatus();
+    $("emergencyStatus").textContent = state.active ? "EMERGENCY STOP ACTIVE — agent actions blocked." : "Emergency stop: inactive.";
+    emergencyStopButton.disabled = Boolean(state.active);
+    emergencyResumeButton.disabled = !state.active;
+  } catch (error) { $("emergencyStatus").textContent = error.message || "Emergency status unavailable."; }
+}
+emergencyStopButton.addEventListener("click", async () => {
+  if (!confirm("Emergency Stop activate karein? Future desktop actions block ho jayengi.")) return;
+  try { await window.razaDesktop.emergencyStop(); await refreshEmergencyStatus(); }
+  catch (error) { $("emergencyStatus").textContent = error.message || "Stop activate nahi hua."; }
+});
+emergencyResumeButton.addEventListener("click", async () => {
+  if (!confirm("Emergency stop hata kar agent ko resume karna hai?")) return;
+  try { await window.razaDesktop.emergencyResume(); await refreshEmergencyStatus(); }
+  catch (error) { $("emergencyStatus").textContent = error.message || "Resume nahi hua."; }
+});
+window.razaDesktop.onEmergencyStopChanged(() => refreshEmergencyStatus());
+refreshEmergencyStatus();
+\n
