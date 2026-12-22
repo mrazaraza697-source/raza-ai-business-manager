@@ -7,6 +7,10 @@ on:
       - fix-desktop-pairing-diagnostics
     paths:
       - "desktop/**"
+      - "index.html"
+      - "api/router.js"
+      - "lib/handlers/device-control.js"
+      - "supabase/migrations/**"
       - ".github/workflows/desktop-check.yml"
   workflow_dispatch:
 
