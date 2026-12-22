@@ -25,9 +25,10 @@ Deno.serve(async (req: Request) => {
 
   const processed: Array<{ id: string; status: string; created?: number }> = [];
   for (const job of jobs ?? []) {
-    const { data: claim } = await db.from("agent_jobs").update({
+    const { data: claim, error: claimError } = await db.from("agent_jobs").update({
       status: "running", started_at: now, attempts: (job.attempts || 0) + 1, updated_at: now
     }).eq("id", job.id).eq("status", "queued").select("id").maybeSingle();
+    if (claimError) return new Response(JSON.stringify({ error: "Could not claim queued job: " + claimError.message }), { status: 500, headers: jsonHeaders });
     if (!claim) continue;
 
     try {
@@ -127,10 +128,11 @@ Deno.serve(async (req: Request) => {
       }
 
       if (existingSteps.length > 0) {
-        await db.from("agent_jobs").update({
+        const { error: approvalStateError } = await db.from("agent_jobs").update({
           status: "awaiting_approval", requires_approval: true,
           result: job.plan?.summary || "Plan ready for owner review.", updated_at: new Date().toISOString()
         }).eq("id", job.id);
+        if (approvalStateError) throw approvalStateError;
         processed.push({ id: job.id, status: "awaiting_approval" });
         continue;
       }
@@ -169,10 +171,11 @@ Owner objective: ${job.objective}
         return { task, details, action_type };
       });
       plan.summary = clean(plan.summary || "AI plan ready for owner review.", 1000);
-      await db.from("agent_jobs").update({
+      const { error: savePlanError } = await db.from("agent_jobs").update({
         status: "awaiting_approval", requires_approval: true, plan,
         result: plan.summary, last_error: null, updated_at: new Date().toISOString()
       }).eq("id", job.id);
+      if (savePlanError) throw savePlanError;
       processed.push({ id: job.id, status: "awaiting_approval" });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown worker error";
