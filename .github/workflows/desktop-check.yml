@@ -25,3 +25,12 @@ jobs:
           node --check desktop/main.js
           node --check desktop/preload.cjs
           node --check desktop/renderer.js
+          node --check lib/handlers/device-control.js
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = [body for attrs, body in re.findall(r"<script([^>]*)>([\\s\\S]*?)</script>", html, re.I) if "src=" not in attrs.lower() and body.strip()]
+          Path("/tmp/raza-dashboard-inline.js").write_text("\\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/raza-dashboard-inline.js
