@@ -97,10 +97,13 @@ async function sendNotepadAction(action) {
   await execFileAsync("powershell.exe", ["-NoProfile","-NonInteractive","-Command",script], { windowsHide:true, timeout:5000, maxBuffer:65536 });
 }
 async function executeConfirmedDesktopAction(record, command) {
+  if (deviceCommandInFlight) return;
+  deviceCommandInFlight = true;
+  const claimedAt = Date.now();
   let outcome = "failed", result = null, errorText = "";
   try {
     if (emergencyStopActive) throw new Error("Emergency Stop active hai. Action blocked.");
-    if (Date.now() > Date.parse(command.expires_at || "") || Date.now() > Date.parse(command.created_at || "") + 60_000) throw new Error("Desktop action ki 60-second validity expire ho gayi.");
+    if (Date.now() > Date.parse(command.expires_at || "") || Date.now() - claimedAt > 60_000) throw new Error("Desktop action ki 60-second validity expire ho gayi.");
     const actions = validateDesktopActionPayload(command.payload);
     const active = await readActiveWindowInfo();
     if (active.process.toLowerCase() !== "notepad") throw new Error("Pehle Notepad ko foreground mein laayein. Filhal doosri apps supported nahi.");
@@ -114,6 +117,7 @@ async function executeConfirmedDesktopAction(record, command) {
     if (consent.response !== 0) throw new Error("Windows user ne local action deny kar di.");
     let completed = 0;
     for (const action of actions) {
+      if (Date.now() - claimedAt > 60_000) throw new Error("Action ki 60-second local window expire ho gayi.");
       if (emergencyStopActive) throw new Error("Emergency Stop activate ho gaya. Baqi actions cancel.");
       await sendNotepadAction(action);
       completed++;
@@ -128,6 +132,7 @@ async function executeConfirmedDesktopAction(record, command) {
     const response = await fetch(endpoint, { method:"POST", headers:{"Content-Type":"application/json","x-raza-device-token":record.deviceToken}, body:JSON.stringify({command_id:command.id,outcome,result,error:errorText}) });
     if (!response.ok) console.error("Desktop action result rejected:", response.status);
   } catch (error) { console.error("Desktop action result upload failed:", error?.message || "Unknown error"); }
+  finally { deviceCommandInFlight = false; }
 }
 
 async function processDeviceCommand(record, command) {
