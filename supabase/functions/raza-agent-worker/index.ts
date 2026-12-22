@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
                 if (!device) throw new Error("No active paired Windows device with read-only metadata permission was found.");
                 const { data: command, error: commandError } = await db.from("agent_device_commands").insert({
                   user_id: job.user_id, device_id: device.id, command_type: "list_folder_metadata",
-                  payload: {}, status: "pending_approval", expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString()
+                  payload: { task_id: taskId }, status: "pending_approval", expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString()
                 }).select("id").single();
                 if (commandError || !command?.id) throw commandError || new Error("Could not create the Windows approval request.");
                 const approvalText = "Windows PC request created for " + device.device_name + ". Dashboard owner approval is required, then a second local Windows confirmation is required. Only names, type, size and modified dates from a folder selected in the desktop app can be shared. No file contents or changes. Request expires in 30 minutes.";
