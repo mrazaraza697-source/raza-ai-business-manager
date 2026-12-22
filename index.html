@@ -3026,13 +3026,14 @@ async function enableRazaDesktopControl(deviceId, button) {
   } catch (error) { alert("Permission enable nahi hui: " + error.message); }
   finally { button.disabled = false; }
 }
-async function requestRazaDesktopAction(deviceId, action, button) {
-  if (!confirm("Is exact keyboard/mouse action ki request banayein? Windows par alag confirmation bhi aayegi.")) return;
+async function requestRazaDesktopAction(deviceId, actionOrActions, button) {
+  if (!confirm("Is exact keyboard/mouse action ki request banayein? Dashboard approval aur Windows par alag local confirmation dobara zaroori hogi.")) return;
   button.disabled = true;
   try {
-    await razaDeviceApi("request-desktop-action", "POST", { device_id: deviceId, target_process: "any", actions: [action] });
+    const actions = Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions];
+    await razaDeviceApi("request-desktop-action", "POST", { device_id: deviceId, target_process: "any", actions });
     await loadRazaDeviceCommands();
-    alert("Action request create ho gayi. Neeche approvals mein Approve karein.");
+    alert("Nayi action request create ho gayi. Neeche approvals mein dobara Approve karein.");
   } catch (error) { alert("Action request nahi bani: " + error.message); }
   finally { button.disabled = false; }
 }
@@ -3093,7 +3094,8 @@ async function loadRazaDeviceCommands() {
       const state = document.createElement("span");
       // The server is the authority for expiry. Do not hide approval buttons
       // using the Windows/browser clock, which may be out of sync with UTC.
-      state.textContent = "Status: " + command.status.replaceAll("_"," ") + " · Created " + new Date(command.created_at).toLocaleString();
+      const displayStatus = command.display_status || command.status;
+      state.textContent = "Status: " + displayStatus.replaceAll("_"," ") + " · Created " + new Date(command.created_at).toLocaleString();
       card.append(title, state);
       if (command.command_type === "desktop_action") {
         const target = document.createElement("span");
@@ -3107,7 +3109,21 @@ async function loadRazaDeviceCommands() {
           : "Action details unavailable";
         card.append(actionPreview);
       }
-      if (command.status === "pending_approval") {
+      if (displayStatus === "expired" && ["pending_approval", "approved"].includes(command.status) && command.device_id) {
+        const retry = document.createElement("button");
+        retry.className = "btn btn-small";
+        retry.type = "button";
+        retry.textContent = "Request again";
+        retry.addEventListener("click", () => {
+          if (command.command_type === "desktop_action" && Array.isArray(command.payload?.actions) && command.payload.actions.length) {
+            requestRazaDesktopAction(command.device_id, command.payload.actions, retry);
+          } else if (command.command_type === "list_folder_metadata") {
+            requestRazaMetadata(command.device_id, retry);
+          }
+        });
+        card.append(retry);
+      }
+      if (command.status === "pending_approval" && displayStatus !== "expired") {
         const approve = document.createElement("button");
         approve.className = "btn btn-small";
         approve.type = "button";
