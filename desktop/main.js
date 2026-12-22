@@ -268,7 +268,10 @@ function registerSafeHandlers() {
     await persistEmergencyStop(false);
     return { active: false };
   });
-  ipcMain.handle("raza:emergency-status", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    return { active: emergencyStopActive };\n  });
+  ipcMain.handle("raza:emergency-status", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    return { active: emergencyStopActive };
+  });
   ipcMain.handle("raza:auth-login", async (event, email, password) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
