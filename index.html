@@ -3153,6 +3153,12 @@ async function refreshRazaDevices() {
     const active = devices.filter(device => device.status === "active");
     const now = Date.now();
     const online = active.filter(device => device.last_seen_at && now - new Date(device.last_seen_at).getTime() <= 150000);
+    // Show the currently connected Windows PC first; stale paired devices must never receive new remote actions.
+    devices.sort((a, b) => {
+      const aOnline = a.status === "active" && a.last_seen_at && now - new Date(a.last_seen_at).getTime() <= 150000;
+      const bOnline = b.status === "active" && b.last_seen_at && now - new Date(b.last_seen_at).getTime() <= 150000;
+      return Number(Boolean(bOnline)) - Number(Boolean(aOnline)) || new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0);
+    });
     summary.textContent = online.length + " online · " + active.length + " paired active device(s)";
     list.replaceChildren();
     if (!devices.length) {
@@ -3168,28 +3174,35 @@ async function refreshRazaDevices() {
         const details = document.createElement("div");
         details.style.minWidth = "0";
         const name = document.createElement("strong");
-        name.textContent = device.device_name || "Windows device";
+        name.textContent = (device.device_name || "Windows device") + " · ID …" + String(device.id || "").slice(-8);
         const state = document.createElement("span");
         const seenAt = device.last_seen_at ? new Date(device.last_seen_at) : null;
         const isOnline = device.status === "active" && seenAt && Date.now() - seenAt.getTime() <= 150000;
         state.textContent = device.status !== "active" ? "Revoked" : isOnline ? "Online • Last seen " + seenAt.toLocaleString() : "Paired • Offline" + (seenAt ? " • Last seen " + seenAt.toLocaleString() : " • Not connected yet");
         const caps = document.createElement("span");
+        const hasDesktopControl = Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control");
+        const canControl = Boolean(isOnline && hasDesktopControl);
         caps.textContent = "Permissions: " + (Array.isArray(device.capabilities) ? device.capabilities.join(", ") : "none");
         details.append(name, state, caps);
+        if (device.status === "active" && !isOnline) {
+          const offlineNote = document.createElement("span");
+          offlineNote.textContent = "Remote actions disabled: this Windows PC is offline. Reconnect the matching desktop app first.";
+          details.append(offlineNote);
+        }
         item.append(details);
         if (device.status === "active") {
           const enableControl = document.createElement("button");
           enableControl.className = "btn btn-small";
           enableControl.type = "button";
-          enableControl.textContent = Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control") ? "Desktop control enabled" : "Enable full keyboard/mouse control";
-          enableControl.disabled = Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control");
+          enableControl.textContent = !isOnline ? "Device offline" : hasDesktopControl ? "Desktop control enabled" : "Enable full keyboard/mouse control";
+          enableControl.disabled = !isOnline || hasDesktopControl;
           enableControl.addEventListener("click", () => enableRazaDesktopControl(device.id, enableControl));
           item.append(enableControl);
           const typeText = document.createElement("button");
           typeText.className = "btn btn-small";
           typeText.type = "button";
           typeText.textContent = "Type text in active app";
-          typeText.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          typeText.disabled = !canControl;
           typeText.addEventListener("click", () => {
             const value = prompt("Active Windows app mein kya type karna hai? (max 200 characters)");
             if (value) requestRazaDesktopAction(device.id, { type: "type_text", text: value }, typeText);
@@ -3199,7 +3212,7 @@ async function refreshRazaDevices() {
           pressKey.className = "btn btn-small";
           pressKey.type = "button";
           pressKey.textContent = "Press keyboard key";
-          pressKey.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          pressKey.disabled = !canControl;
           pressKey.addEventListener("click", () => {
             const key = prompt("Key enter karein: ENTER, TAB, ESC, ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, BACKSPACE, DELETE, HOME, END, PAGE_UP, PAGE_DOWN");
             if (key) requestRazaDesktopAction(device.id, { type: "press_key", key: key.trim().toUpperCase() }, pressKey);
@@ -3209,7 +3222,7 @@ async function refreshRazaDevices() {
           mouseClick.className = "btn btn-small";
           mouseClick.type = "button";
           mouseClick.textContent = "Mouse click (X,Y)";
-          mouseClick.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          mouseClick.disabled = !canControl;
           mouseClick.addEventListener("click", () => {
             const coords = prompt("Primary screen coordinates X,Y enter karein (misal: 500,300)");
             const parts = (coords || "").split(",").map(value => Number(value.trim()));
@@ -3221,7 +3234,7 @@ async function refreshRazaDevices() {
           mouseMove.className = "btn btn-small";
           mouseMove.type = "button";
           mouseMove.textContent = "Move mouse (X,Y)";
-          mouseMove.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          mouseMove.disabled = !canControl;
           mouseMove.addEventListener("click", () => {
             const coords = prompt("Primary screen par mouse pointer ki destination X,Y enter karein (misal: 500,300)");
             const parts = (coords || "").split(",").map(value => Number(value.trim()));
@@ -3232,7 +3245,8 @@ async function refreshRazaDevices() {
           const request = document.createElement("button");
           request.className = "btn btn-small";
           request.type = "button";
-          request.textContent = "Request read-only metadata";
+          request.textContent = isOnline ? "Request read-only metadata" : "Device offline";
+          request.disabled = !isOnline;
           request.addEventListener("click", () => requestRazaMetadata(device.id, request));
           item.append(request);
           const revoke = document.createElement("button");
