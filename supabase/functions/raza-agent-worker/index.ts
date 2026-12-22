@@ -101,6 +101,7 @@ Deno.serve(async (req: Request) => {
               const workProduct = clean(aiData.text, 12000);
               if (!workProduct) throw new Error("AI returned an empty internal work product.");
               const { error: finishTaskError } = await db.from("tasks").update({
+                status: "completed",
                 execution_status: "completed", execution_result: workProduct,
                 execution_error: null, execution_completed_at: new Date().toISOString()
               }).eq("id", taskId).eq("user_id", job.user_id);
