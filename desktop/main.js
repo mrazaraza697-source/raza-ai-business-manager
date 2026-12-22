@@ -18,8 +18,18 @@ const deviceCredentialFile = () => path.join(app.getPath("userData"), "device-cr
 const approvedFolderRoots = new Set();
 let deviceCommandInFlight = false;
 let emergencyStopActive = false;
+const emergencyStopFile = () => path.join(app.getPath("userData"), "emergency-stop.json");
+async function persistEmergencyStop(active) {
+  await mkdir(app.getPath("userData"), { recursive: true });
+  await writeFile(emergencyStopFile(), JSON.stringify({ active: Boolean(active), updatedAt: new Date().toISOString() }), "utf8");
+}
+async function loadEmergencyStop() {
+  try { const saved = JSON.parse(await readFile(emergencyStopFile(), "utf8")); emergencyStopActive = saved.active === true; }
+  catch { emergencyStopActive = false; }
+}
 function activateEmergencyStop() {
   emergencyStopActive = true;
+  persistEmergencyStop(true).catch(error => console.error("Could not persist emergency stop:", error?.message || error));
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("raza:emergency-stop-changed", { active: true, at: new Date().toISOString() });
   console.warn("RAZA emergency stop activated. Future desktop actions are blocked until manually resumed.");
 }
@@ -425,5 +435,5 @@ function createWindow() {
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
 }
-app.whenReady().then(async () => { registerSafeHandlers(); globalShortcut.register("CommandOrControl+Shift+F12", activateEmergencyStop); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); setInterval(() => heartbeatPairedDevice().catch(() => {}), 60000); createWindow(); heartbeatPairedDevice().catch(() => {}); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
+app.whenReady().then(async () => { registerSafeHandlers(); await loadEmergencyStop(); globalShortcut.register("CommandOrControl+Shift+F12", activateEmergencyStop); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); setInterval(() => heartbeatPairedDevice().catch(() => {}), 60000); createWindow(); heartbeatPairedDevice().catch(() => {}); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
 app.on("will-quit", () => { globalShortcut.unregisterAll(); });\napp.on("window-all-closed", () => { authSession = null; if (process.platform !== "darwin") app.quit(); });
