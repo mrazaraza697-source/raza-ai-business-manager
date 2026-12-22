@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
           const taskTitle = clean(step?.task, 180);
           if (!taskTitle) throw new Error(`Approved step ${index + 1} has no valid task title.`);
           const description = clean(step?.details || step?.description || `Approved AI plan step for: ${job.title}`, 3000);
-          const allowedActions = ["prepare_brief", "prioritize_tasks", "draft_schedule", "create_checklist"];
+          const allowedActions = ["prepare_brief", "prioritize_tasks", "draft_schedule", "create_checklist", "request_device_metadata"];
           const actionType = allowedActions.includes(step?.action_type) ? step.action_type : "prepare_brief";
           const inserted = await db.from("tasks").upsert({
             user_id: job.user_id,
@@ -73,6 +73,28 @@ Deno.serve(async (req: Request) => {
             }).eq("id", taskId).eq("user_id", job.user_id);
             if (startError) throw startError;
             try {
+              if (actionType === "request_device_metadata") {
+                const { data: devices, error: deviceError } = await db.from("agent_devices")
+                  .select("id,device_name,capabilities")
+                  .eq("user_id", job.user_id).eq("status", "active")
+                  .order("last_seen_at", { ascending: false, nullsFirst: false }).limit(10);
+                if (deviceError) throw deviceError;
+                const device = (devices || []).find((item: any) => Array.isArray(item.capabilities) && item.capabilities.includes("filesystem.read_metadata"));
+                if (!device) throw new Error("No active paired Windows device with read-only metadata permission was found.");
+                const { data: command, error: commandError } = await db.from("agent_device_commands").insert({
+                  user_id: job.user_id, device_id: device.id, command_type: "list_folder_metadata",
+                  payload: {}, status: "pending_approval", expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString()
+                }).select("id").single();
+                if (commandError || !command?.id) throw commandError || new Error("Could not create the Windows approval request.");
+                const approvalText = "Windows PC request created for " + device.device_name + ". Dashboard owner approval is required, then a second local Windows confirmation is required. Only names, type, size and modified dates from a folder selected in the desktop app can be shared. No file contents or changes. Request expires in 30 minutes.";
+                const { error: approvalTaskError } = await db.from("tasks").update({
+                  status: "pending", execution_status: "awaiting_approval",
+                  execution_result: approvalText, execution_error: null
+                }).eq("id", taskId).eq("user_id", job.user_id);
+                if (approvalTaskError) throw approvalTaskError;
+                createdTaskIds.push(taskId);
+                continue;
+              }
               let context = "";
               if (actionType === "prioritize_tasks" || actionType === "draft_schedule") {
                 const { data: currentTasks, error: currentTasksError } = await db.from("tasks")
@@ -139,8 +161,8 @@ Deno.serve(async (req: Request) => {
 
       const prompt = `You are RAZA TECH AI. Create a practical business execution plan for the owner's request.
 Return ONLY valid JSON in this exact shape:
-{"summary":"short summary","steps":[{"task":"clear task title, max 180 characters","details":"specific instructions, max 3000 characters","action_type":"prepare_brief|prioritize_tasks|draft_schedule|create_checklist"}],"questions":[],"completion_criteria":["..."]}
-Create 1 to 12 concrete internal business tasks. Each step must be something that can safely be added to the owner's private My Tasks list. For each step choose exactly one action_type from prepare_brief, prioritize_tasks, draft_schedule, create_checklist. These actions only prepare private text work products; they never send, publish, edit external accounts, alter files, spend money, or contact anyone.
+{"summary":"short summary","steps":[{"task":"clear task title, max 180 characters","details":"specific instructions, max 3000 characters","action_type":"prepare_brief|prioritize_tasks|draft_schedule|create_checklist|request_device_metadata"}],"questions":[],"completion_criteria":["..."]}
+Create 1 to 12 concrete internal business tasks. Each step must be something that can safely be added to the owner's private My Tasks list. For each step choose exactly one action_type from prepare_brief, prioritize_tasks, draft_schedule, create_checklist, request_device_metadata. Use request_device_metadata ONLY when the owner explicitly asks to inspect or list a folder on their already-paired Windows PC. This creates a pending approval request for read-only folder metadata; Dashboard approval AND a second local Windows confirmation are both required. The Windows user must choose from folders already selected in the desktop session. Only names, type, size and modified dates are shared, never file contents. Other actions only prepare private text work products; no external account changes, file edits, spending, or contacting anyone.
 Do not publish, send messages, send emails, spend money, make purchases, delete data, change accounts, access external services, or claim any external action was done. Do not create a step that attempts those actions. Do not invent prices, stock, dates, customer details, or facts.
 Job title: ${job.title}
 Owner objective: ${job.objective}
@@ -166,7 +188,7 @@ Owner objective: ${job.objective}
         const task = clean(step?.task, 180);
         const details = clean(step?.details, 3000);
         if (!task) throw new Error(`Gemini step ${index + 1} has no task title.`);
-        const allowedActions = ["prepare_brief", "prioritize_tasks", "draft_schedule", "create_checklist"];
+        const allowedActions = ["prepare_brief", "prioritize_tasks", "draft_schedule", "create_checklist", "request_device_metadata"];
         const action_type = allowedActions.includes(step?.action_type) ? step.action_type : "prepare_brief";
         return { task, details, action_type };
       });
