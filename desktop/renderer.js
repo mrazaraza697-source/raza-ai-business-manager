@@ -205,7 +205,6 @@ $("pairDevice").addEventListener("click", async () => {
 });
 $("refreshDeviceStatus").addEventListener("click", refreshDevicePairStatus);
 refreshDevicePairStatus();
-\n
 const emergencyStopButton = $("emergencyStop");
 const emergencyResumeButton = $("emergencyResume");
 async function refreshEmergencyStatus() {
