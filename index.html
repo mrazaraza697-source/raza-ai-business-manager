@@ -3194,7 +3194,7 @@ async function refreshRazaDevices() {
           const enableControl = document.createElement("button");
           enableControl.className = "btn btn-small";
           enableControl.type = "button";
-          enableControl.textContent = !isOnline ? "Device offline" : hasDesktopControl ? "Desktop control enabled" : "Enable full keyboard/mouse control";
+          enableControl.textContent = !isOnline ? (hasDesktopControl ? "Permission saved • device offline" : "Device offline") : hasDesktopControl ? "Desktop control enabled" : "Enable full keyboard/mouse control";
           enableControl.disabled = !isOnline || hasDesktopControl;
           enableControl.addEventListener("click", () => enableRazaDesktopControl(device.id, enableControl));
           item.append(enableControl);
