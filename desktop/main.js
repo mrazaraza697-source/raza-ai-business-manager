@@ -59,12 +59,88 @@ async function listApprovedFolderMetadata(folder) {
   return { folderName: path.basename(root), count: items.length, truncated: entries.length > 100, items };
 }
 
+
+function validateDesktopActionPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Desktop action payload invalid hai.");
+  if (payload.target_process !== "notepad" || payload.local_confirmation_required !== true || payload.expires_in_seconds !== "60") {
+    throw new Error("Filhal sirf Notepad ke liye locally-confirmed control supported hai.");
+  }
+  if (!Array.isArray(payload.actions) || payload.actions.length < 1 || payload.actions.length > 10) throw new Error("Action count 1 se 10 ke darmiyan hona chahiye.");
+  for (const action of payload.actions) {
+    if (!action || typeof action !== "object" || Array.isArray(action)) throw new Error("Action item invalid hai.");
+    if (action.type === "type_text") {
+      if (typeof action.text !== "string" || !action.text.length || action.text.length > 200 || /[\r\n\u0000-\u001f]/.test(action.text)) throw new Error("Text action invalid hai.");
+    } else if (action.type === "press_key") {
+      if (!["ENTER","TAB","ESC","ARROW_UP","ARROW_DOWN","ARROW_LEFT","ARROW_RIGHT"].includes(action.key)) throw new Error("Key action allowed nahi.");
+    } else throw new Error("Mouse/scroll aur unknown actions abhi supported nahi hain.");
+  }
+  return payload.actions;
+}
+function escapeSendKeys(value) {
+  return value.replace(/[+^%~(){}[\]]/g, character => {
+    if (character === "{") return "{{}";
+    if (character === "}") return "{}}";
+    return "{" + character + "}";
+  });
+}
+async function sendNotepadAction(action) {
+  const active = await readActiveWindowInfo();
+  if (active.process.toLowerCase() !== "notepad") throw new Error("Focus Notepad se hat gaya. Action rok di gayi.");
+  if (action.type === "type_text") {
+    const encoded = Buffer.from(escapeSendKeys(action.text), "utf8").toString("base64");
+    const script = "$bytes=[Convert]::FromBase64String('" + encoded + "');$value=[Text.Encoding]::UTF8.GetString($bytes);Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait($value)";
+    await execFileAsync("powershell.exe", ["-NoProfile","-NonInteractive","-Command",script], { windowsHide:true, timeout:5000, maxBuffer:65536 });
+    return;
+  }
+  const keys = { ENTER:"{ENTER}", TAB:"{TAB}", ESC:"{ESC}", ARROW_UP:"{UP}", ARROW_DOWN:"{DOWN}", ARROW_LEFT:"{LEFT}", ARROW_RIGHT:"{RIGHT}" };
+  const script = "Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('" + keys[action.key] + "')";
+  await execFileAsync("powershell.exe", ["-NoProfile","-NonInteractive","-Command",script], { windowsHide:true, timeout:5000, maxBuffer:65536 });
+}
+async function executeConfirmedDesktopAction(record, command) {
+  let outcome = "failed", result = null, errorText = "";
+  try {
+    if (emergencyStopActive) throw new Error("Emergency Stop active hai. Action blocked.");
+    if (Date.now() > Date.parse(command.expires_at || "") || Date.now() > Date.parse(command.created_at || "") + 60_000) throw new Error("Desktop action ki 60-second validity expire ho gayi.");
+    const actions = validateDesktopActionPayload(command.payload);
+    const active = await readActiveWindowInfo();
+    if (active.process.toLowerCase() !== "notepad") throw new Error("Pehle Notepad ko foreground mein laayein. Filhal doosri apps supported nahi.");
+    const preview = actions.map((item, index) => (index + 1) + ". " + (item.type === "type_text" ? "Text: " + item.text : "Key: " + item.key)).join("\n");
+    const consent = await dialog.showMessageBox(mainWindow || undefined, {
+      type: "warning", title: "RAZA TECH AI — Local action approval",
+      message: "Dashboard approval ke bawajood Windows par aapki alag confirmation zaroori hai. Kya Notepad mein yeh actions chalayein?",
+      detail: "Target: Notepad\nActive window: " + active.title.slice(0,180) + "\n\n" + preview + "\n\nEmergency Stop: Ctrl + Shift + F12",
+      buttons: ["Allow once", "Deny"], defaultId: 1, cancelId: 1, noLink: true
+    });
+    if (consent.response !== 0) throw new Error("Windows user ne local action deny kar di.");
+    let completed = 0;
+    for (const action of actions) {
+      if (emergencyStopActive) throw new Error("Emergency Stop activate ho gaya. Baqi actions cancel.");
+      await sendNotepadAction(action);
+      completed++;
+    }
+    outcome = "completed";
+    result = { targetProcess: "notepad", actionsCompleted: completed, summary: "Locally confirmed actions Notepad mein complete huay." };
+  } catch (error) {
+    errorText = String(error?.message || "Desktop action failed.").slice(0,500);
+  }
+  try {
+    const endpoint = new URL("/api/router?handler=device-control&action=complete", record.apiBaseUrl);
+    const response = await fetch(endpoint, { method:"POST", headers:{"Content-Type":"application/json","x-raza-device-token":record.deviceToken}, body:JSON.stringify({command_id:command.id,outcome,result,error:errorText}) });
+    if (!response.ok) console.error("Desktop action result rejected:", response.status);
+  } catch (error) { console.error("Desktop action result upload failed:", error?.message || "Unknown error"); }
+}
+
 async function processDeviceCommand(record, command) {
   if (deviceCommandInFlight) return;
   deviceCommandInFlight = true;
   let outcome = "failed", result = null, errorText = "";
   try {
     if (emergencyStopActive) throw new Error("Emergency Stop active hai. Dashboard/device actions blocked hain.");
+    if (command?.type === "desktop_action") {
+      deviceCommandInFlight = false;
+      await executeConfirmedDesktopAction(record, command);
+      return;
+    }
     if (command?.type !== "list_folder_metadata") throw new Error("Unsupported device command.");
     const roots = Array.from(approvedFolderRoots);
     if (!roots.length) throw new Error("No folder is approved in this app session. Open File Search and choose a folder first.");
