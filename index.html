@@ -2305,7 +2305,8 @@ async function loadWorkspaceTasks() {
       execution.append(executionState);
       if (task.action_type) {
         const action = document.createElement("span");
-        action.textContent = "Action: " + task.action_type.replaceAll("_", " ");
+        const actionLabels = { request_device_metadata: "Windows folder metadata request (two approvals required)", prepare_brief: "Prepare private brief", prioritize_tasks: "Prioritize saved tasks", draft_schedule: "Draft task schedule", create_checklist: "Create private checklist" };
+        action.textContent = "Action: " + (actionLabels[task.action_type] || task.action_type.replaceAll("_", " "));
         execution.append(action);
       }
       if (task.execution_result) {
