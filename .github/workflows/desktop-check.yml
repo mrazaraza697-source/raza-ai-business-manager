@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - raza-tech-ai-unified-agent
+      - fix-desktop-pairing-diagnostics
     paths:
       - "desktop/**"
       - ".github/workflows/desktop-check.yml"
