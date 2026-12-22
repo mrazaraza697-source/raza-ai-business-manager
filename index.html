@@ -3092,9 +3092,13 @@ async function requestRazaMetadata(deviceId, button) {
 
 async function decideRazaDeviceCommand(commandId, decision, button) {
   const approved = decision === "approve";
+  const command = window.__razaPendingCommands?.[commandId] || null;
+  const isDesktopAction = command?.command_type === "desktop_action";
   const prompt = approved
-    ? "Approve karne par paired Windows PC ko ek read-only metadata request milegi. PC par user ki local confirmation bhi zaroori hogi. Approve karein?"
-    : "Is metadata request ko reject kar dein?";
+    ? (isDesktopAction
+      ? "Notepad mein sirf neeche dikhaye gaye actions ki approval dein? Windows par alag local confirmation bhi zaroori hogi.\\n\\n" + (Array.isArray(command?.payload?.actions) ? command.payload.actions.map((item, index) => (index + 1) + ". " + (item.type === "type_text" ? "Text: " + item.text : "Key: " + item.key)).join("\\n") : "Action details unavailable")
+      : "Approve karne par paired Windows PC ko ek read-only metadata request milegi. PC par user ki local confirmation bhi zaroori hogi. Approve karein?")
+    : (isDesktopAction ? "Is Notepad action request ko reject kar dein?" : "Is metadata request ko reject kar dein?");
   if (!confirm(prompt)) return;
   button.disabled = true;
   try {
@@ -3112,6 +3116,7 @@ async function loadRazaDeviceCommands() {
   try {
     const response = await razaDeviceApi("commands");
     const commands = Array.isArray(response.commands) ? response.commands : [];
+    window.__razaPendingCommands = Object.fromEntries(commands.map(command => [command.id, command]));
     list.replaceChildren();
     if (!commands.length) {
       const empty = document.createElement("p");
@@ -3126,12 +3131,24 @@ async function loadRazaDeviceCommands() {
       card.style.margin = "8px 0";
       card.style.flexWrap = "wrap";
       const title = document.createElement("strong");
-      title.textContent = "Read-only folder metadata";
+      title.textContent = command.command_type === "desktop_action" ? "Locally confirmed Notepad action" : "Read-only folder metadata";
       const state = document.createElement("span");
       // The server is the authority for expiry. Do not hide approval buttons
       // using the Windows/browser clock, which may be out of sync with UTC.
       state.textContent = "Status: " + command.status.replaceAll("_"," ") + " · Created " + new Date(command.created_at).toLocaleString();
       card.append(title, state);
+      if (command.command_type === "desktop_action") {
+        const target = document.createElement("span");
+        target.textContent = "Target: Notepad · Local confirmation required · 60-second execution window";
+        card.append(target);
+        const actionPreview = document.createElement("pre");
+        actionPreview.style.whiteSpace = "pre-wrap";
+        actionPreview.style.overflowWrap = "anywhere";
+        actionPreview.textContent = Array.isArray(command.payload?.actions)
+          ? command.payload.actions.map((item, index) => (index + 1) + ". " + (item.type === "type_text" ? "Text: " + item.text : "Key: " + item.key)).join("\\n")
+          : "Action details unavailable";
+        card.append(actionPreview);
+      }
       if (command.status === "pending_approval") {
         const approve = document.createElement("button");
         approve.className = "btn btn-small";
