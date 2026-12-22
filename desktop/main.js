@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, desktopCapturer, screen, safeStorage } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, desktopCapturer, screen, safeStorage, globalShortcut } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
@@ -17,6 +17,12 @@ let authSession = null;
 const deviceCredentialFile = () => path.join(app.getPath("userData"), "device-credential.bin");
 const approvedFolderRoots = new Set();
 let deviceCommandInFlight = false;
+let emergencyStopActive = false;
+function activateEmergencyStop() {
+  emergencyStopActive = true;
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("raza:emergency-stop-changed", { active: true, at: new Date().toISOString() });
+  console.warn("RAZA emergency stop activated. Future desktop actions are blocked until manually resumed.");
+}
 
 async function listApprovedFolderMetadata(folder) {
   if (typeof folder !== "string" || !folder.trim()) throw new Error("Pehle Choose folder se folder select karein.");
@@ -157,7 +163,7 @@ async function readActiveWindowInfo() {
   return { title: String(info.title || "").slice(0, 500), process: String(info.process || "").slice(0, 120), pid: Number(info.pid) || null, platform: "win32" };
 }
 
-function registerSafeHandlers() {
+function registerSafeHandlers() {\n  ipcMain.handle("raza:emergency-stop", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    activateEmergencyStop();\n    return { active: true };\n  });\n  ipcMain.handle("raza:emergency-resume", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    if (deviceCommandInFlight) throw new Error("Pehle running action sequence stop/finish hone dein.");\n    emergencyStopActive = false;\n    return { active: false };\n  });\n  ipcMain.handle("raza:emergency-status", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    return { active: emergencyStopActive };\n  });
   ipcMain.handle("raza:auth-login", async (event, email, password) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
@@ -415,5 +421,5 @@ function createWindow() {
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
 }
-app.whenReady().then(async () => { registerSafeHandlers(); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); setInterval(() => heartbeatPairedDevice().catch(() => {}), 60000); createWindow(); heartbeatPairedDevice().catch(() => {}); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
-app.on("window-all-closed", () => { authSession = null; if (process.platform !== "darwin") app.quit(); });
+app.whenReady().then(async () => { registerSafeHandlers(); globalShortcut.register("CommandOrControl+Shift+F12", activateEmergencyStop); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); setInterval(() => heartbeatPairedDevice().catch(() => {}), 60000); createWindow(); heartbeatPairedDevice().catch(() => {}); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
+app.on("will-quit", () => { globalShortcut.unregisterAll(); });\napp.on("window-all-closed", () => { authSession = null; if (process.platform !== "darwin") app.quit(); });
