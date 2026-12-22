@@ -231,7 +231,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
           </div>
           <div id="razaDeviceList" aria-live="polite"><p class="hint">Login ke baad paired devices load honge.</p></div>
           <div class="activity-card" style="margin-top:12px;padding:12px">
-            <div class="section-title" style="margin-bottom:8px"><strong>Windows read-only task approvals</strong><button class="btn btn-secondary btn-small" type="button" id="refreshRazaDeviceCommands">↻ Refresh approvals</button></div>
+            <div class="section-title" style="margin-bottom:8px"><strong>Windows Device approvals</strong><button class="btn btn-secondary btn-small" type="button" id="refreshRazaDeviceCommands">↻ Refresh approvals</button></div>
             <p class="hint">Pending request par Approve karein. Expired request ke liye Request again dabayein. Windows par local confirmation bhi zaroori hai.</p>
             <div id="razaDeviceCommandList" aria-live="polite"><p class="hint">Login ke baad approvals load hongi.</p></div>
           </div>
@@ -3118,7 +3118,7 @@ async function decideRazaDeviceCommand(commandId, decision, button) {
     ? (isDesktopAction
       ? "Active Windows app mein neeche dikhaye gaye actions ki approval dein? Windows par alag local confirmation bhi zaroori hogi.\\n\\n" + (Array.isArray(command?.payload?.actions) ? command.payload.actions.map((item, index) => (index + 1) + ". " + (item.type === "type_text" ? "Text: " + item.text : item.type === "press_key" ? "Key: " + item.key : item.type === "mouse_click" ? "Mouse click: " + item.x + ", " + item.y : "Mouse move: " + item.x + ", " + item.y)).join("\\n") : "Action details unavailable")
       : "Approve karne par paired Windows PC ko ek read-only metadata request milegi. PC par user ki local confirmation bhi zaroori hogi. Approve karein?")
-    : (isDesktopAction ? "Is Notepad action request ko reject kar dein?" : "Is metadata request ko reject kar dein?");
+    : (isDesktopAction ? "Is desktop action request ko reject kar dein?" : "Is metadata request ko reject kar dein?");
   if (!confirm(prompt)) return;
   button.disabled = true;
   try {
@@ -3141,7 +3141,7 @@ async function loadRazaDeviceCommands() {
     if (!commands.length) {
       const empty = document.createElement("p");
       empty.className = "hint";
-      empty.textContent = "Abhi koi remote metadata request nahi hai.";
+      empty.textContent = "Abhi koi device request nahi hai.";
       list.append(empty);
       return;
     }
