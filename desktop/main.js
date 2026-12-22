@@ -101,7 +101,7 @@ async function sendDesktopAction(action, expectedWindow) {
     'public static class RazaMouse { [DllImport("user32.dll")] public static extern bool SetCursorPos(int X,int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint dx,uint dy,uint data,UIntPtr extra); }',
     '"@',
     'Add-Type -TypeDefinition $sig',
-    '[void][RazaMouse]::SetCursorPos(' + action.x + ',' + action.y + ')',
+    '[void][RazaMouse]::SetCursorPos(' + Math.round(action.x * screen.getPrimaryDisplay().scaleFactor) + ',' + Math.round(action.y * screen.getPrimaryDisplay().scaleFactor) + ')',
     action.type === "mouse_click" ? '[RazaMouse]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [RazaMouse]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)' : ''
   ].filter(Boolean).join("\n");
   await execFileAsync("powershell.exe", ["-NoProfile","-NonInteractive","-Command",script], { windowsHide:true, timeout:5000, maxBuffer:65536 });
