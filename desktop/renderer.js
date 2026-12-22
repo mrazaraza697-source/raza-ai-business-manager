@@ -62,12 +62,14 @@ if(SpeechRecognition){
   recognition.lang=PREFERRED_SPEECH_LANG;
   recognition.continuous=false;
   recognition.interimResults=false;
-  const localRecognitionSupported = "processLocally" in recognition;
+  const localRecognitionSupported = "processLocally" in recognition &&
+    typeof SpeechRecognition.available === "function" &&
+    typeof SpeechRecognition.install === "function";
   if (localRecognitionSupported) recognition.processLocally = true;
   else {
     $("mic").disabled=true;
     $("mic").textContent="Offline voice unavailable";
-    $("chatStatus").textContent="Is Electron build mein offline speech recognition support nahi hai. Network-based voice ko jaan-boojh kar disable rakha gaya hai; filhaal type karein.";
+    $("chatStatus").textContent="Is Electron build mein on-device speech model support nahi hai. Network-based voice fallback disabled hai; filhaal type karein.";
   }
   recognition.onresult=e=>{
     $("message").value=( $("message").value+" "+e.results[e.results.length-1][0].transcript).trim();
@@ -87,15 +89,27 @@ if(SpeechRecognition){
     voiceListening=false;
     $("mic").textContent="🎙 Start speaking";
   };
-  if(localRecognitionSupported) $("mic").addEventListener("click",()=>{
+  if(localRecognitionSupported) $("mic").addEventListener("click",async()=>{
     if(voiceListening){recognition.stop();return;}
     try{
+      $("mic").disabled=true;
+      $("chatStatus").textContent="Urdu offline speech model check ho raha hai...";
+      let availability=await SpeechRecognition.available({langs:[PREFERRED_SPEECH_LANG],processLocally:true});
+      if(availability==="downloadable" || availability==="downloading"){
+        $("chatStatus").textContent="Urdu offline model download/install ho raha hai. Is ke liye pehli dafa internet zaroori ho sakta hai...";
+        const installed=await SpeechRecognition.install({langs:[PREFERRED_SPEECH_LANG],processLocally:true});
+        if(!installed) throw new Error("Urdu offline model install nahi ho saka.");
+        availability=await SpeechRecognition.available({langs:[PREFERRED_SPEECH_LANG],processLocally:true});
+      }
+      if(availability!=="available") throw new Error("Urdu (ur-PK) offline model is PC/Electron par available nahi hai: "+availability);
       recognition.start();
       voiceListening=true;
       $("mic").textContent="Stop listening";
       $("chatStatus").textContent="Offline Urdu voice sun raha hoon...";
     }catch(error){
-      $("chatStatus").textContent="Offline microphone start nahi hua: "+(error.message||"unknown error");
+      $("chatStatus").textContent=error.message||"Offline microphone start nahi hua.";
+    }finally{
+      $("mic").disabled=false;
     }
   });
 }else{
