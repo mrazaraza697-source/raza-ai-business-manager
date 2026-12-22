@@ -9,7 +9,7 @@ import { readdir, readFile, writeFile, mkdir, lstat } from "node:fs/promises";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
-const API_URL = "https://raza-ai-business-manager.vercel.app/api/router?handler=assistant";
+const API_URL = "https://raza-ai-business-manager.vercel.app/api/router.js?handler=assistant";
 const DEVICE_API_DEFAULT = "https://raza-ai-business-manager-git-fix-de-55bbba-raza-technologies-ai.vercel.app";
 let mainWindow;
 let authSession = null;
@@ -140,7 +140,7 @@ async function executeConfirmedDesktopAction(record, command) {
     result={targetProcess:"any",activeProcess:active.process,activeWindow:active.title.slice(0,180),actionsCompleted:completed,summary:"Locally confirmed keyboard/mouse actions complete huay."};
   } catch(error){ errorText=String(error?.message||"Desktop action failed.").slice(0,500); }
   try {
-    const endpoint=new URL("/api/router?handler=device-control&action=complete",record.apiBaseUrl);
+    const endpoint=new URL("/api/router.js?handler=device-control&action=complete",record.apiBaseUrl);
     const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-raza-device-token":record.deviceToken},body:JSON.stringify({command_id:command.id,outcome,result,error:errorText})});
     if(!response.ok) console.error("Desktop action result rejected:",response.status);
   } catch(error){console.error("Desktop action result upload failed:",error?.message||"Unknown error");}
@@ -183,7 +183,7 @@ async function processDeviceCommand(record, command) {
     errorText = String(error?.message || "Metadata request failed.").slice(0, 500);
   }
   try {
-    const endpoint = new URL("/api/router?handler=device-control&action=complete", record.apiBaseUrl);
+    const endpoint = new URL("/api/router.js?handler=device-control&action=complete", record.apiBaseUrl);
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken },
@@ -224,7 +224,7 @@ async function readDeviceCredential() {
 async function heartbeatPairedDevice() {
   const record = await readDeviceCredential();
   if (!record?.deviceToken || !record?.deviceId || !record?.apiBaseUrl) return { paired: false };
-  const endpoint = new URL("/api/router?handler=device-control&action=heartbeat", record.apiBaseUrl);
+  const endpoint = new URL("/api/router.js?handler=device-control&action=heartbeat", record.apiBaseUrl);
   const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken }, body: JSON.stringify({ agent_version: app.getVersion() }) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, message: data.error || "Heartbeat failed." };
@@ -333,7 +333,7 @@ function registerSafeHandlers() {
       throw new Error(`Pairing stopped at ${stage}: ${error?.message || String(error)}`);
     }
 
-    const endpoint = new URL("/api/router?handler=device-control&action=pair-exchange", base);
+    const endpoint = new URL("/api/router.js?handler=device-control&action=pair-exchange", base);
     stage = "sending request";
     let response;
     try {
