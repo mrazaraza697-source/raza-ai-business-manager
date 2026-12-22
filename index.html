@@ -2271,7 +2271,7 @@ async function loadWorkspaceTasks() {
   try {
     const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
     if (authError || !user) { list.textContent = "Tasks dekhne ke liye pehle login karein."; return; }
-    const { data, error } = await window.razaSupabase.from("tasks").select("id,title,description,status,due_date,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
+    const { data, error } = await window.razaSupabase.from("tasks").select("id,title,description,status,due_date,created_at,execution_status,action_type,execution_result,execution_error,execution_attempts,execution_started_at,execution_completed_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     list.innerHTML = "";
     const tasks = data || [];
@@ -2297,6 +2297,34 @@ async function loadWorkspaceTasks() {
       const description = document.createElement("p"); description.textContent = task.description || "No extra details"; description.style.cssText = "margin:0;color:var(--muted);font-size:12px;white-space:pre-wrap;";
       const meta = document.createElement("small"); meta.style.color = "var(--muted)";
       meta.textContent = task.due_date ? "Due: " + new Date(task.due_date).toLocaleString() : "No due date";
+      const execution = document.createElement("div");
+      execution.style.cssText = "display:grid;gap:4px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface, #fafafa);font-size:12px;";
+      const executionState = document.createElement("strong");
+      const executionLabels = { not_started: "AI execution: Not started", queued: "AI execution: Queued", running: "AI execution: Running", completed: "AI execution: Completed", failed: "AI execution: Failed", awaiting_approval: "AI execution: Awaiting approval" };
+      executionState.textContent = executionLabels[task.execution_status] || "AI execution: Not available";
+      execution.append(executionState);
+      if (task.action_type) {
+        const action = document.createElement("span");
+        action.textContent = "Action: " + task.action_type.replaceAll("_", " ");
+        execution.append(action);
+      }
+      if (task.execution_result) {
+        const result = document.createElement("p");
+        result.textContent = task.execution_result;
+        result.style.cssText = "margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);";
+        execution.append(result);
+      }
+      if (task.execution_error) {
+        const error = document.createElement("p");
+        error.textContent = "Execution error: " + task.execution_error;
+        error.style.cssText = "margin:0;color:#b45309;white-space:pre-wrap;";
+        execution.append(error);
+      }
+      if (Number(task.execution_attempts) > 0) {
+        const attempts = document.createElement("small");
+        attempts.textContent = "Execution attempts: " + Number(task.execution_attempts);
+        execution.append(attempts);
+      }
       const controls = document.createElement("div"); controls.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;";
       const status = document.createElement("select");
       [["pending","Pending"],["in_progress","In progress"],["completed","Completed"]].forEach(([value,label]) => { const option=document.createElement("option"); option.value=value; option.textContent=label; status.append(option); });
@@ -2305,7 +2333,7 @@ async function loadWorkspaceTasks() {
       status.addEventListener("change", () => updateWorkspaceTask(task.id, status.value));
       const remove = document.createElement("button"); remove.type="button"; remove.className="btn btn-secondary"; remove.textContent="Delete";
       remove.addEventListener("click", () => deleteWorkspaceTask(task.id));
-      controls.append(status,remove); card.append(title,description,meta,controls); list.append(card);
+      controls.append(status,remove); card.append(title,description,meta,execution,controls); list.append(card);
     });
   } catch (error) {
     console.error("RAZA TECH AI task load error:", error);
