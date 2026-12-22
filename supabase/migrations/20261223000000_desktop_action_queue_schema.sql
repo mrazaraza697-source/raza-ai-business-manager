@@ -19,12 +19,17 @@ alter table public.agent_device_commands
     (
       command_type = 'list_folder_metadata'
       and jsonb_typeof(payload) = 'object'
-      and payload = '{}'::jsonb
+      and payload - 'task_id' = '{}'::jsonb
+      and (
+        not (payload ? 'task_id')
+        or (payload->>'task_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      )
     )
     or
     (
       command_type = 'desktop_action'
       and jsonb_typeof(payload) = 'object'
+      and payload - 'actions' - 'target_process' - 'local_confirmation_required' - 'expires_in_seconds' - 'task_id' = '{}'::jsonb
       and case
         when jsonb_typeof(payload->'actions') = 'array'
           then jsonb_array_length(payload->'actions') between 1 and 10
@@ -33,6 +38,10 @@ alter table public.agent_device_commands
       and payload->>'target_process' in ('chrome', 'msedge', 'notepad', 'explorer')
       and payload->>'local_confirmation_required' = 'true'
       and payload->>'expires_in_seconds' = '60'
+      and (
+        not (payload ? 'task_id')
+        or (payload->>'task_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      )
     )
   ) not valid;
 
