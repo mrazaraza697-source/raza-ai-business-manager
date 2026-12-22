@@ -1194,6 +1194,36 @@ async function deleteAIMemory(id) {
     if (status) status.textContent = "Delete nahi hua: " + error.message;
   }
 }
+
+async function generateAd() {
+  const product = document.getElementById("adProduct")?.value.trim() || "";
+  const offer = document.getElementById("adOffer")?.value.trim() || "";
+  const audience = document.getElementById("audience")?.value.trim() || "";
+  const platform = document.getElementById("adPlatform")?.value || "Instagram";
+  const button = document.querySelector("#ads .form-actions button");
+
+  if (!product) {
+    alert("Pehle product ya service ka naam likhein.");
+    return;
+  }
+
+  await runAI(
+    "advertisement",
+    {
+      business: localStorage.getItem("raza_workspace_name") || "RAZA TECHNOLOGIES AI",
+      product,
+      offer,
+      audience,
+      platform,
+      objective: "Create a persuasive ad draft for review",
+      tone: "Professional, trustworthy and engaging",
+      details: "Do not invent prices, discounts, guarantees or product claims. Clearly mark anything that needs confirmation."
+    },
+    "adOutput",
+    button
+  );
+}
+
 async function generateContent() {
   const business = document.getElementById("business").value.trim();
   const product = document.getElementById("product").value.trim();
@@ -2316,6 +2346,249 @@ async function loadWorkspaceTasks() {
   }
 }
 
+
+async function createWorkspaceTask() {
+  const titleInput=document.getElementById("taskTitle");
+  const descriptionInput=document.getElementById("taskDescription");
+  const dueInput=document.getElementById("taskDueDate");
+  const message=document.getElementById("taskMessage");
+  const button=document.getElementById("saveTaskButton");
+  const title=titleInput.value.trim();
+  if (!title) { message.textContent="Task title likhein."; titleInput.focus(); return; }
+  button.disabled=true; message.textContent="Task cloud mein save ho raha hai...";
+  try {
+    const { data: { user }, error: authError }=await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Pehle login karein.");
+    const payload={user_id:user.id,title,description:descriptionInput.value.trim() || null,status:"pending"};
+    if (dueInput.value) payload.due_date=new Date(dueInput.value).toISOString();
+    const { error }=await window.razaSupabase.from("tasks").insert(payload);
+    if (error) throw error;
+    titleInput.value=""; descriptionInput.value=""; dueInput.value="";
+    message.textContent="Task successfully cloud mein save ho gaya.";
+    await loadWorkspaceTasks();
+  } catch(error) { message.textContent="Save nahi hua: "+error.message; }
+  finally { button.disabled=false; }
+}
+
+async function updateWorkspaceTask(id,status) {
+  try {
+    const { data: { user }, error: authError }=await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Login required.");
+    const { error }=await window.razaSupabase.from("tasks").update({status}).eq("id",id).eq("user_id",user.id);
+    if (error) throw error;
+    document.getElementById("taskMessage").textContent="Task status update ho gaya.";
+    await loadWorkspaceTasks();
+  } catch(error) { document.getElementById("taskMessage").textContent="Update nahi hua: "+error.message; await loadWorkspaceTasks(); }
+}
+
+async function deleteWorkspaceTask(id) {
+  if (!confirm("Kya aap ye task delete karna chahte hain?")) return;
+  try {
+    const { data: { user }, error: authError }=await window.razaSupabase.auth.getUser();
+    if (authError || !user) throw new Error("Login required.");
+    const { error }=await window.razaSupabase.from("tasks").delete().eq("id",id).eq("user_id",user.id);
+    if (error) throw error;
+    document.getElementById("taskMessage").textContent="Task delete ho gaya.";
+    await loadWorkspaceTasks();
+  } catch(error) { document.getElementById("taskMessage").textContent="Delete nahi hua: "+error.message; }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  checkWorkspaceTaskReminders();
+  window.setInterval(checkWorkspaceTaskReminders, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWorkspaceTaskReminders(); });
+  const params = new URLSearchParams(window.location.search);
+  const result = params.get("facebook");
+  const reason = params.get("reason");
+  const status = document.getElementById("facebookConnectionStatus");
+
+  if (result === "error" && status) {
+    // Keep the callback result visible. Previously the async status check
+    // immediately overwrote this message with "Not connected yet".
+    const messages = {
+      login_cancelled: "Meta login was cancelled.",
+      permissions_missing: "Meta ne RAZA ko zaroori Facebook permissions nahi di. Login for Business configuration check karein. Missing: " + (params.get("missing") || "Facebook permission"),
+      page_not_available: "Meta ne " + (params.get("page_count") || "koi") + " Pages return kiye, lekin The Beauty Vault nahi mila. Facebook par usi profile se login karein jiske paas Page ka Facebook access ho, phir dobara connect karein.",
+      page_search_limit: "Meta ki Page list abhi poori load nahi hui. Dobara connect karein; agar masla rahe to Page ID configure karna hoga.",
+      page_token_missing: "The Beauty Vault Page mil gaya, lekin Meta ne Page access token nahi diya. Meta Business settings mein Page access aur required permissions check karein.",
+      connection_failed: "Meta returned to RAZA AI, but saving the Page connection failed. Check the Vercel runtime log for the callback error."
+    };
+    status.textContent = messages[reason] || "Facebook connection failed. Check the callback error in Vercel runtime logs.";
+    status.style.color = "#b45309";
+    window.history.replaceState({}, "", window.location.pathname);
+    return;
+  }
+
+  if (result === "connected" && status) {
+    status.textContent = "Meta callback succeeded — verifying saved Page connection...";
+    status.style.color = "#178568";
+    window.history.replaceState({}, "", window.location.pathname);
+  }
+
+  await loadFacebookConnectionStatus();
+
+  if (result === "connected" && status && status.textContent === "Not connected yet") {
+    status.textContent = "Meta callback succeeded, but no saved Page connection was found. Check the Supabase save/status query.";
+    status.style.color = "#b45309";
+  }
+});
+</script>
+
+
+<script>
+// Installable desktop foundation. API requests are never cached.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js").catch(error => {
+      console.warn("RAZA TECH AI: offline support registration failed.", error);
+    });
+  });
+}
+</script>
+<script>
+const AUTO_POST_DEFAULT_CONTEXT = document.getElementById("autoPostContext")?.value || "";
+async function autoPostApi(action, method = "GET", body = null) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle RAZA AI mein login karein.");
+  const response = await fetch("/api/router.js?handler=social-autopost&action=" + action, {
+    method, headers: { "Authorization": "Bearer " + session.access_token, ...(body ? {"Content-Type":"application/json"} : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Automatic posting request failed.");
+  return data;
+}
+async function loadAutoPostStatus() {
+  const status = document.getElementById("autoPostStatus");
+  if (!status || !window.razaSupabase) return;
+  try {
+    const data = await autoPostApi("status");
+    const start = document.getElementById("autoPostToggle");
+    const pause = document.getElementById("autoPostPause");
+    if (data.enabled) {
+      status.textContent = "Automatic publishing is ON";
+      status.style.color = "#178568";
+      if(start) start.hidden = true;
+      if(pause) pause.hidden = false;
+      const context = document.getElementById("autoPostContext");
+      if(context && data.settings?.businessContext) context.value = data.settings.businessContext;
+    } else {
+      status.textContent = data.configured ? "Paused" : "Not started";
+      status.style.color = "";
+      if(start) { start.hidden = false; start.textContent = data.configured ? "Resume automatic publishing" : "Start automatic publishing"; }
+      if(pause) pause.hidden = true;
+    }
+    const history = document.getElementById("autoPostHistory");
+    if(history) {
+      const recent = (data.posts || []).slice(0,3);
+      history.textContent = recent.length
+        ? "Recent posts: " + recent.map(post => post.status === "published" ? "Published " + new Date(post.published_at).toLocaleDateString() : post.status === "failed" ? "Failed: " + post.error : "In progress").join(" · ")
+        : "";
+    }
+  } catch(error) {
+    status.textContent = error.message;
+    status.style.color = "#b45309";
+  }
+}
+async function saveAutoPostSettings(enabled) {
+  const status = document.getElementById("autoPostStatus");
+  const start = document.getElementById("autoPostToggle");
+  const pause = document.getElementById("autoPostPause");
+  if(start) start.disabled = true;
+  if(pause) pause.disabled = true;
+  try {
+    const businessContext = document.getElementById("autoPostContext")?.value.trim() || AUTO_POST_DEFAULT_CONTEXT;
+    const result = await autoPostApi("settings", "POST", { enabled, businessContext });
+    status.textContent = enabled ? "Automatic publishing started. Next posts: Tue/Thu/Sat, 7:00 PM Pakistan time." : "Automatic posts paused.";
+    status.style.color = enabled ? "#178568" : "";
+    await loadAutoPostStatus();
+  } catch(error) {
+    status.textContent = error.message;
+    status.style.color = "#b45309";
+  } finally {
+    if(start) start.disabled = false;
+    if(pause) pause.disabled = false;
+  }
+}
+document.addEventListener("DOMContentLoaded", loadAutoPostStatus);
+</script>
+
+<script>
+const FACEBOOK_AUTO_REPLY_DEFAULT = document.getElementById("facebookAutoReplyContext")?.value || "";
+async function facebookAutoReplyApi(action, method = "GET", body = null) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle RAZA AI mein login karein.");
+  const response = await fetch("/api/router.js?handler=facebook-auto-reply&action=" + action, {
+    method, headers: { "Authorization": "Bearer " + session.access_token, ...(body ? {"Content-Type":"application/json"} : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Auto-reply request failed.");
+  return data;
+}
+async function loadFacebookAutoReplyStatus() {
+  const status = document.getElementById("facebookAutoReplyStatus");
+  if (!status || !window.razaSupabase) return;
+  try {
+    const data = await facebookAutoReplyApi("status");
+    const start = document.getElementById("facebookAutoReplyStart");
+    const pause = document.getElementById("facebookAutoReplyPause");
+    if (data.enabled) {
+      status.textContent = "Automatic replies are ON"; status.style.color = "#178568";
+      if(start) start.hidden = true; if(pause) pause.hidden = false;
+      const context = document.getElementById("facebookAutoReplyContext");
+      if(context && data.businessContext) context.value = data.businessContext;
+    } else {
+      status.textContent = data.configured ? "Paused" : "Not started"; status.style.color = "";
+      if(start) { start.hidden = false; start.textContent = data.configured ? "Resume automatic replies" : "Start automatic replies"; }
+      if(pause) pause.hidden = true;
+    }
+    const history = document.getElementById("facebookAutoReplyHistory");
+    if(history) {
+      const events = data.events || [];
+      history.textContent = events.length ? "Recent activity: " + events.slice(0,4).map(e =>
+        (e.event_type === "message" ? "Message" : "Comment") + ": " +
+        (e.status === "replied" ? (e.needs_human ? "replied — team follow-up needed" : "replied") : e.status === "failed" ? "needs follow-up — " + (e.error || "reply failed") : "processing")
+      ).join(" · ") : "";
+    }
+  } catch(error) { status.textContent = error.message; status.style.color = "#b45309"; }
+}
+async function saveFacebookAutoReply(enabled) {
+  const status = document.getElementById("facebookAutoReplyStatus");
+  const start = document.getElementById("facebookAutoReplyStart");
+  const pause = document.getElementById("facebookAutoReplyPause");
+  if(start) start.disabled = true; if(pause) pause.disabled = true;
+  try {
+    const businessContext = document.getElementById("facebookAutoReplyContext")?.value.trim() || FACEBOOK_AUTO_REPLY_DEFAULT;
+    const data = await facebookAutoReplyApi("settings", "POST", { enabled, businessContext });
+    status.textContent = enabled ? "AI reply drafts are ON — approval required" : "AI reply drafts paused";
+    status.style.color = enabled ? "#178568" : "";
+    await loadFacebookAutoReplyStatus();
+  } catch(error) { status.textContent = error.message; status.style.color = "#b45309"; }
+  finally { if(start) start.disabled = false; if(pause) pause.disabled = false; }
+}
+document.addEventListener("DOMContentLoaded", loadFacebookAutoReplyStatus);
+</script>
+
+<script type="module">
+  import { LocalNotifications } from "https://esm.sh/@capacitor/local-notifications@7.0.0";
+  window.RazaLocalNotifications = LocalNotifications;
+</script>
+  <script src="/auth-guard.js"></script>
+
+<script>
+async function agentControlApi(action, method = "GET", body = null) {
+  const { data: { session }, error } = await window.razaSupabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("Pehle RAZA AI account mein login karein.");
+  const response = await fetch("/api/router.js?handler=agent-control&action=" + encodeURIComponent(action), {
+    method,
+    headers: { "Authorization": "Bearer " + session.access_token, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Agent request failed.");
+  return data;
+}
 
 async function generateWorkspacePlan() {
   const goal = document.getElementById("plannerGoal").value.trim();
