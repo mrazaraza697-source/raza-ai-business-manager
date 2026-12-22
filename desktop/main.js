@@ -126,6 +126,9 @@ async function executeConfirmedDesktopAction(record, command) {
       buttons:["Allow once","Deny"], defaultId:1, cancelId:1, noLink:true
     });
     if(consent.response!==0) throw new Error("Windows user ne local action deny kar di.");
+    await focusApprovedWindow(active.hwnd);
+    const focused = await readActiveWindowInfo();
+    if (focused.pid !== active.pid || focused.title !== active.title) throw new Error("Approved app dobara foreground mein nahi aa saki. Action cancel kar di.");
     let completed=0;
     for(const action of actions){
       if(Date.now()-claimedAt>60_000) throw new Error("60-second action window expire ho gayi.");
@@ -257,13 +260,25 @@ async function readActiveWindowInfo() {
     '$proc = Get-Process -Id $processId -ErrorAction SilentlyContinue',
     '$procName = ""',
     'if ($proc) { $procName = $proc.ProcessName }',
-    '[pscustomobject]@{ title=$buffer.ToString(); process=$procName; pid=$processId } | ConvertTo-Json -Compress'
+    '[pscustomobject]@{ title=$buffer.ToString(); process=$procName; pid=$processId; hwnd=$handle.ToInt64() } | ConvertTo-Json -Compress'
   ].join("\n");
   const result = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 5000, maxBuffer: 65536 });
   const info = JSON.parse(result.stdout.trim());
-  return { title: String(info.title || "").slice(0, 500), process: String(info.process || "").slice(0, 120), pid: Number(info.pid) || null, platform: "win32" };
+  return { title: String(info.title || "").slice(0, 500), process: String(info.process || "").slice(0, 120), pid: Number(info.pid) || null, hwnd: Number(info.hwnd) || null, platform: "win32" };
 }
 
+async function focusApprovedWindow(hwnd) {
+  if (!Number.isSafeInteger(hwnd) || hwnd <= 0) throw new Error("Approved target window handle invalid hai.");
+  const script = [
+    '$sig = @"',
+    'using System; using System.Runtime.InteropServices;',
+    'public static class RazaFocus { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); }',
+    '"@',
+    'Add-Type -TypeDefinition $sig',
+    '[void][RazaFocus]::SetForegroundWindow([IntPtr]::new([Int64]' + hwnd + '))'
+  ].join("\\n");
+  await execFileAsync("powershell.exe", ["-NoProfile","-NonInteractive","-Command",script], { windowsHide:true, timeout:5000, maxBuffer:65536 });
+}
 function registerSafeHandlers() {
   ipcMain.handle("raza:emergency-stop", async (event) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
