@@ -530,4 +530,5 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, "index.html"));
 }
 app.whenReady().then(async () => { registerSafeHandlers(); await loadEmergencyStop(); globalShortcut.register("CommandOrControl+Shift+F12", activateEmergencyStop); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); setInterval(() => heartbeatPairedDevice().catch(() => {}), 60000); createWindow(); heartbeatPairedDevice().catch(() => {}); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
-app.on("will-quit", () => { globalShortcut.unregisterAll(); });\napp.on("window-all-closed", () => { authSession = null; if (process.platform !== "darwin") app.quit(); });
+app.on("will-quit", () => { globalShortcut.unregisterAll(); });
+app.on("window-all-closed", () => { authSession = null; if (process.platform !== "darwin") app.quit(); });
