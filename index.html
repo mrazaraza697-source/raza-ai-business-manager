@@ -3279,6 +3279,18 @@ async function refreshRazaDevices() {
             else if (coords !== null) alert("Coordinates X,Y format mein enter karein.");
           });
           item.append(mouseClick);
+          const mouseMove = document.createElement("button");
+          mouseMove.className = "btn btn-small";
+          mouseMove.type = "button";
+          mouseMove.textContent = "Move mouse (X,Y)";
+          mouseMove.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          mouseMove.addEventListener("click", () => {
+            const coords = prompt("Primary screen par mouse pointer ki destination X,Y enter karein (misal: 500,300)");
+            const parts = (coords || "").split(",").map(value => Number(value.trim()));
+            if (parts.length === 2 && parts.every(Number.isInteger)) requestRazaDesktopAction(device.id, { type: "mouse_move", x: parts[0], y: parts[1] }, mouseMove);
+            else if (coords !== null) alert("Coordinates X,Y format mein enter karein.");
+          });
+          item.append(mouseMove);
           const request = document.createElement("button");
           request.className = "btn btn-small";
           request.type = "button";
