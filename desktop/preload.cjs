@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld("razaDesktop", {
   logout: () => ipcRenderer.invoke("raza:auth-logout"),
   pairDevice: (code, deviceName, apiBaseUrl) => ipcRenderer.invoke("raza:device-pair", code, deviceName, apiBaseUrl),
   deviceStatus: () => ipcRenderer.invoke("raza:device-status"),
-  deviceHeartbeat: () => ipcRenderer.invoke("raza:device-heartbeat"),
+  deviceHeartbeat: () => ipcRenderer.invoke("raza:device-heartbeat"),\n  emergencyStop: () => ipcRenderer.invoke("raza:emergency-stop"),\n  emergencyResume: () => ipcRenderer.invoke("raza:emergency-resume"),\n  emergencyStatus: () => ipcRenderer.invoke("raza:emergency-status"),\n  onEmergencyStopChanged: (callback) => { ipcRenderer.on("raza:emergency-stop-changed", (_event, state) => callback(state)); },
   askAI: (message) => ipcRenderer.invoke("raza:ai-chat", message),
   loadWorkspace: () => ipcRenderer.invoke("raza:workspace-load"),
   saveNote: (title, body) => ipcRenderer.invoke("raza:note-save", title, body),
