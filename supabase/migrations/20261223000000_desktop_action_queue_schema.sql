@@ -25,8 +25,11 @@ alter table public.agent_device_commands
     (
       command_type = 'desktop_action'
       and jsonb_typeof(payload) = 'object'
-      and jsonb_typeof(payload->'actions') = 'array'
-      and jsonb_array_length(payload->'actions') between 1 and 10
+      and case
+        when jsonb_typeof(payload->'actions') = 'array'
+          then jsonb_array_length(payload->'actions') between 1 and 10
+        else false
+      end
       and payload->>'target_process' in ('chrome', 'msedge', 'notepad', 'explorer')
       and payload->>'local_confirmation_required' = 'true'
       and payload->>'expires_in_seconds' = '60'
