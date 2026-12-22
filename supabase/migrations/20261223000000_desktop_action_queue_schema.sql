@@ -35,7 +35,7 @@ alter table public.agent_device_commands
           then jsonb_array_length(payload->'actions') between 1 and 10
         else false
       end
-      and payload->>'target_process' in ('chrome', 'msedge', 'notepad', 'explorer')
+      and payload->>'target_process' = 'notepad'
       and payload->>'local_confirmation_required' = 'true'
       and payload->>'expires_in_seconds' = '60'
       and (
