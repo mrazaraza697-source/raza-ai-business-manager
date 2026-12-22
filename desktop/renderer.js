@@ -57,7 +57,52 @@ try{conversation.push({role:"user",content:message}); conversation=conversation.
 $("send").addEventListener("click",sendMessage);$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
 $("voiceToggle").addEventListener("click",()=>{voiceReplies=!voiceReplies;$("voiceToggle").textContent="Voice replies: "+(voiceReplies?"ON":"OFF");if(!voiceReplies&&"speechSynthesis" in window)speechSynthesis.cancel();});
 $("clearChat").addEventListener("click",()=>{conversation=[];$("chatLog").replaceChildren();if("speechSynthesis" in window)speechSynthesis.cancel();addBubble("Nayi conversation shuru. Bataiye, kya kaam karna hai?","ai");});
-if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang=PREFERRED_SPEECH_LANG;recognition.continuous=false;recognition.interimResults=false;recognition.onresult=e=>{$("message").value=( $("message").value+" "+e.results[e.results.length-1][0].transcript).trim();sendMessage();};recognition.onerror=e=>{$("chatStatus").textContent="Voice error: "+e.error;voiceListening=false;$("mic").textContent="🎙 Start speaking";};recognition.onend=()=>{voiceListening=false;$("mic").textContent="🎙 Start speaking";};$("mic").addEventListener("click",()=>{if(voiceListening){recognition.stop();return;}try{recognition.start();voiceListening=true;$("mic").textContent="Stop listening";$("chatStatus").textContent="Sun raha hoon...";}catch(error){$("chatStatus").textContent="Microphone start nahi hua.";}});}else{$("mic").disabled=true;$("mic").textContent="Voice unavailable in this runtime";}
+if(SpeechRecognition){
+  recognition=new SpeechRecognition();
+  recognition.lang=PREFERRED_SPEECH_LANG;
+  recognition.continuous=false;
+  recognition.interimResults=false;
+  const localRecognitionSupported = "processLocally" in recognition;
+  if (localRecognitionSupported) recognition.processLocally = true;
+  else {
+    $("mic").disabled=true;
+    $("mic").textContent="Offline voice unavailable";
+    $("chatStatus").textContent="Is Electron build mein offline speech recognition support nahi hai. Network-based voice ko jaan-boojh kar disable rakha gaya hai; filhaal type karein.";
+  }
+  recognition.onresult=e=>{
+    $("message").value=( $("message").value+" "+e.results[e.results.length-1][0].transcript).trim();
+    sendMessage();
+  };
+  recognition.onerror=e=>{
+    const messages={
+      network:"Offline Urdu speech model available nahi mila ya microphone recognition start nahi hui. Internet-based fallback disabled hai.",
+      "language-not-supported":"Urdu (ur-PK) ka offline speech model is PC par available nahi hai.",
+      "service-not-allowed":"Windows/Electron ne offline speech service allow nahi ki."
+    };
+    $("chatStatus").textContent=messages[e.error] || "Offline voice recognition error: "+e.error;
+    voiceListening=false;
+    $("mic").textContent="🎙 Start speaking";
+  };
+  recognition.onend=()=>{
+    voiceListening=false;
+    $("mic").textContent="🎙 Start speaking";
+  };
+  if(localRecognitionSupported) $("mic").addEventListener("click",()=>{
+    if(voiceListening){recognition.stop();return;}
+    try{
+      recognition.start();
+      voiceListening=true;
+      $("mic").textContent="Stop listening";
+      $("chatStatus").textContent="Offline Urdu voice sun raha hoon...";
+    }catch(error){
+      $("chatStatus").textContent="Offline microphone start nahi hua: "+(error.message||"unknown error");
+    }
+  });
+}else{
+  $("mic").disabled=true;
+  $("mic").textContent="Offline voice unavailable";
+  $("chatStatus").textContent="Is Electron runtime mein speech recognition available nahi. Filhaal type karein.";
+}
 $("choose").addEventListener("click",async()=>{try{const folder=await window.razaDesktop.chooseFolder();if(!folder)return;selectedFolder=folder;$("listMetadata").disabled=false;$("folder").textContent=folder;$("status").textContent="Folder selected. You can search names or list read-only metadata.";$("results").replaceChildren();}catch(error){$("status").textContent=error.message;}});
 async function runSearch(){if(!selectedFolder){$("status").textContent="Please choose a folder first.";return;}const query=$("query").value.trim();if(!query){$("status").textContent="Enter a file or folder name.";return;}$("search").disabled=true;$("status").textContent="Searching...";$("results").replaceChildren();try{const results=await window.razaDesktop.searchFiles(selectedFolder,query);for(const item of results){const li=document.createElement("li"),title=document.createElement("strong"),loc=document.createElement("span");title.textContent=item.type+": "+item.name;loc.textContent=item.path;li.append(title,loc);$("results").append(li);} $("status").textContent=results.length?results.length+" result(s) found.":"No matching names found.";}catch(error){$("status").textContent=error.message;}finally{$("search").disabled=false;}}
 $("search").addEventListener("click",runSearch);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")runSearch();});
