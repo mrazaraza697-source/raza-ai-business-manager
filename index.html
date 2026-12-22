@@ -3078,6 +3078,26 @@ async function generateRazaPairingCode() {
     button.textContent = "＋ Generate pairing code";
   }
 }
+async function enableRazaDesktopControl(deviceId, button) {
+  if (!confirm("Is paired Windows PC ke liye full desktop keyboard/mouse permission enable karein? Har action batch par Windows ki alag Allow once confirmation phir bhi lazmi hogi.")) return;
+  button.disabled = true;
+  try {
+    await razaDeviceApi("enable-desktop-control", "POST", { device_id: deviceId });
+    alert("Desktop control permission enabled. Windows PC online ho to heartbeat par permission update ho jayegi.");
+    await refreshRazaDevices();
+  } catch (error) { alert("Permission enable nahi hui: " + error.message); }
+  finally { button.disabled = false; }
+}
+async function requestRazaDesktopAction(deviceId, action, button) {
+  if (!confirm("Is exact keyboard/mouse action ki request banayein? Windows par alag confirmation bhi aayegi.")) return;
+  button.disabled = true;
+  try {
+    await razaDeviceApi("request-desktop-action", "POST", { device_id: deviceId, target_process: "any", actions: [action] });
+    await loadRazaDeviceCommands();
+    alert("Action request create ho gayi. Neeche approvals mein Approve karein.");
+  } catch (error) { alert("Action request nahi bani: " + error.message); }
+  finally { button.disabled = false; }
+}
 async function requestRazaMetadata(deviceId, button) {
   if (!confirm("Is Windows device se read-only folder metadata request create karein? Is mein file names, type, size aur modified date shamil honge; file contents nahi.")) return;
   button.disabled = true;
@@ -3096,7 +3116,7 @@ async function decideRazaDeviceCommand(commandId, decision, button) {
   const isDesktopAction = command?.command_type === "desktop_action";
   const prompt = approved
     ? (isDesktopAction
-      ? "Notepad mein sirf neeche dikhaye gaye actions ki approval dein? Windows par alag local confirmation bhi zaroori hogi.\\n\\n" + (Array.isArray(command?.payload?.actions) ? command.payload.actions.map((item, index) => (index + 1) + ". " + (item.type === "type_text" ? "Text: " + item.text : "Key: " + item.key)).join("\\n") : "Action details unavailable")
+      ? "Active Windows app mein neeche dikhaye gaye actions ki approval dein? Windows par alag local confirmation bhi zaroori hogi.\\n\\n" + (Array.isArray(command?.payload?.actions) ? command.payload.actions.map((item, index) => (index + 1) + ". " + (item.type === "type_text" ? "Text: " + item.text : item.type === "press_key" ? "Key: " + item.key : item.type === "mouse_click" ? "Mouse click: " + item.x + ", " + item.y : "Mouse move: " + item.x + ", " + item.y)).join("\\n") : "Action details unavailable")
       : "Approve karne par paired Windows PC ko ek read-only metadata request milegi. PC par user ki local confirmation bhi zaroori hogi. Approve karein?")
     : (isDesktopAction ? "Is Notepad action request ko reject kar dein?" : "Is metadata request ko reject kar dein?");
   if (!confirm(prompt)) return;
@@ -3131,7 +3151,7 @@ async function loadRazaDeviceCommands() {
       card.style.margin = "8px 0";
       card.style.flexWrap = "wrap";
       const title = document.createElement("strong");
-      title.textContent = command.command_type === "desktop_action" ? "Locally confirmed Notepad action" : "Read-only folder metadata";
+      title.textContent = command.command_type === "desktop_action" ? "Full desktop keyboard/mouse action" : "Read-only folder metadata";
       const state = document.createElement("span");
       // The server is the authority for expiry. Do not hide approval buttons
       // using the Windows/browser clock, which may be out of sync with UTC.
@@ -3139,7 +3159,7 @@ async function loadRazaDeviceCommands() {
       card.append(title, state);
       if (command.command_type === "desktop_action") {
         const target = document.createElement("span");
-        target.textContent = "Target: Notepad · Local confirmation required · 60-second execution window";
+        target.textContent = "Target: active Windows app · Local confirmation required · 60-second execution window";
         card.append(target);
         const actionPreview = document.createElement("pre");
         actionPreview.style.whiteSpace = "pre-wrap";
@@ -3220,6 +3240,45 @@ async function refreshRazaDevices() {
         details.append(name, state, caps);
         item.append(details);
         if (device.status === "active") {
+          const enableControl = document.createElement("button");
+          enableControl.className = "btn btn-small";
+          enableControl.type = "button";
+          enableControl.textContent = Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control") ? "Desktop control enabled" : "Enable full keyboard/mouse control";
+          enableControl.disabled = Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control");
+          enableControl.addEventListener("click", () => enableRazaDesktopControl(device.id, enableControl));
+          item.append(enableControl);
+          const typeText = document.createElement("button");
+          typeText.className = "btn btn-small";
+          typeText.type = "button";
+          typeText.textContent = "Type text in active app";
+          typeText.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          typeText.addEventListener("click", () => {
+            const value = prompt("Active Windows app mein kya type karna hai? (max 200 characters)");
+            if (value) requestRazaDesktopAction(device.id, { type: "type_text", text: value }, typeText);
+          });
+          item.append(typeText);
+          const pressKey = document.createElement("button");
+          pressKey.className = "btn btn-small";
+          pressKey.type = "button";
+          pressKey.textContent = "Press keyboard key";
+          pressKey.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          pressKey.addEventListener("click", () => {
+            const key = prompt("Key enter karein: ENTER, TAB, ESC, ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, BACKSPACE, DELETE, HOME, END, PAGE_UP, PAGE_DOWN");
+            if (key) requestRazaDesktopAction(device.id, { type: "press_key", key: key.trim().toUpperCase() }, pressKey);
+          });
+          item.append(pressKey);
+          const mouseClick = document.createElement("button");
+          mouseClick.className = "btn btn-small";
+          mouseClick.type = "button";
+          mouseClick.textContent = "Mouse click (X,Y)";
+          mouseClick.disabled = !(Array.isArray(device.capabilities) && device.capabilities.includes("desktop.control"));
+          mouseClick.addEventListener("click", () => {
+            const coords = prompt("Primary screen coordinates X,Y enter karein (misal: 500,300)");
+            const parts = (coords || "").split(",").map(value => Number(value.trim()));
+            if (parts.length === 2 && parts.every(Number.isInteger)) requestRazaDesktopAction(device.id, { type: "mouse_click", x: parts[0], y: parts[1] }, mouseClick);
+            else if (coords !== null) alert("Coordinates X,Y format mein enter karein.");
+          });
+          item.append(mouseClick);
           const request = document.createElement("button");
           request.className = "btn btn-small";
           request.type = "button";
