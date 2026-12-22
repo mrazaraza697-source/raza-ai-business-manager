@@ -54,6 +54,7 @@ async function processDeviceCommand(record, command) {
   deviceCommandInFlight = true;
   let outcome = "failed", result = null, errorText = "";
   try {
+    if (emergencyStopActive) throw new Error("Emergency Stop active hai. Dashboard/device actions blocked hain.");
     if (command?.type !== "list_folder_metadata") throw new Error("Unsupported device command.");
     const roots = Array.from(approvedFolderRoots);
     if (!roots.length) throw new Error("No folder is approved in this app session. Open File Search and choose a folder first.");
@@ -163,7 +164,10 @@ async function readActiveWindowInfo() {
   return { title: String(info.title || "").slice(0, 500), process: String(info.process || "").slice(0, 120), pid: Number(info.pid) || null, platform: "win32" };
 }
 
-function registerSafeHandlers() {\n  ipcMain.handle("raza:emergency-stop", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    activateEmergencyStop();\n    return { active: true };\n  });\n  ipcMain.handle("raza:emergency-resume", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    if (deviceCommandInFlight) throw new Error("Pehle running action sequence stop/finish hone dein.");\n    emergencyStopActive = false;\n    return { active: false };\n  });\n  ipcMain.handle("raza:emergency-status", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    return { active: emergencyStopActive };\n  });
+function registerSafeHandlers() {
+  ipcMain.handle("raza:emergency-stop", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    activateEmergencyStop();\n    return { active: true };\n  });
+  ipcMain.handle("raza:emergency-resume", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    if (deviceCommandInFlight) throw new Error("Pehle running action sequence stop/finish hone dein.");\n    emergencyStopActive = false;\n    return { active: false };\n  });
+  ipcMain.handle("raza:emergency-status", async (event) => {\n    if (!isTrustedSender(event)) throw new Error("Untrusted request.");\n    return { active: emergencyStopActive };\n  });
   ipcMain.handle("raza:auth-login", async (event, email, password) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
