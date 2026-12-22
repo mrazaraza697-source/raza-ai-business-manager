@@ -139,7 +139,7 @@ Deno.serve(async (req: Request) => {
           }
           createdTaskIds.push(taskId);
         }
-        const summary = `Approved plan processed. ${createdTaskIds.length} private internal work product(s) prepared and saved in My Tasks. No external business actions were executed. Task IDs: ${createdTaskIds.join(", ")}`;
+        const summary = `Approved plan processed. ${createdTaskIds.length} task(s) were processed. Internal drafts are saved in My Tasks; any Windows metadata request remains awaiting separate Dashboard approval and local Windows confirmation. No external business actions were executed. Task IDs: ${createdTaskIds.join(", ")}`;
         const { error: finishError } = await db.from("agent_jobs").update({
           status: "completed", result: summary, completed_at: new Date().toISOString(),
           last_error: null, updated_at: new Date().toISOString()
