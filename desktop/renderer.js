@@ -227,4 +227,3 @@ emergencyResumeButton.addEventListener("click", async () => {
 });
 window.razaDesktop.onEmergencyStopChanged(() => refreshEmergencyStatus());
 refreshEmergencyStatus();
-\n
