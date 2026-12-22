@@ -65,8 +65,15 @@
     if (description) description.textContent = "Sign in or create your secure account to access your protected workspace and private cloud data.";
   }
 
+  let resolveAuthReady;
+  window.razaAuthReady = new Promise(resolve => { resolveAuthReady = resolve; });
+
   function applySession(session) {
     const signedIn = Boolean(session && session.user);
+    if (resolveAuthReady) {
+      resolveAuthReady(session || null);
+      resolveAuthReady = null;
+    }
     root.classList.toggle("raza-authenticated", signedIn);
     root.classList.remove("raza-auth-pending");
     root.classList.add("raza-auth-ready");
