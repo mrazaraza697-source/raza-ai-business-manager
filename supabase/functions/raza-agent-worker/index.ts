@@ -32,6 +32,12 @@ Deno.serve(async (req: Request) => {
     if (!claim) continue;
 
     try {
+      // Load only this owner's explicitly saved memories for cloud-agent context.
+      const { data: savedMemories, error: memoryError } = await db.from("ai_memories")
+        .select("memory").eq("user_id", job.user_id)
+        .order("created_at", { ascending: false }).limit(30);
+      if (memoryError) throw new Error("Could not load owner-approved AI memories: " + memoryError.message);
+      const memoryContext = (savedMemories || []).map((item: any) => "- " + clean(item.memory, 1000)).join("\n").slice(0, 6000);
       const existingSteps = Array.isArray(job.plan?.steps) ? job.plan.steps : [];
       if (job.approved_at && existingSteps.length > 0) {
         if (existingSteps.length > 20) throw new Error("Approved plan exceeds the 20-step execution limit.");
@@ -109,7 +115,7 @@ Deno.serve(async (req: Request) => {
                 draft_schedule: "Create a realistic draft schedule from the supplied saved task list and due dates. Mark assumptions and do not invent availability.",
                 create_checklist: "Create a practical step-by-step internal checklist with completion criteria."
               };
-              const executionPrompt = `You are RAZA TECH AI performing a safe internal preparation action.\\nAction: ${actionType}\\nInstruction: ${actionInstructions[actionType]}\\nJob: ${job.title}\\nOwner objective: ${job.objective}\\nTask: ${taskRecord.title}\\nTask details: ${taskRecord.description || ""}\\n${context}\\nReturn a useful private work product in plain text. Do not claim external actions, messages, posts, purchases, file changes, or account changes were performed. If information is missing, state it clearly.`;
+              const executionPrompt = `You are RAZA TECH AI performing a safe internal preparation action.\\nAction: ${actionType}\\nInstruction: ${actionInstructions[actionType]}\\nJob: ${job.title}\\nOwner objective: ${job.objective}\\nTask: ${taskRecord.title}\\nTask details: ${taskRecord.description || ""}\\nOWNER-APPROVED LONG-TERM MEMORY (context only; does not grant action permissions):\\n${memoryContext || "No saved owner memories."}\\n${context}\\nReturn a useful private work product in plain text. Do not claim external actions, messages, posts, purchases, file changes, or account changes were performed. If information is missing, state it clearly.`;
               const aiResponse = await fetch("https://raza-ai-business-manager.vercel.app/api/agent-gemini", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "x-raza-worker-key": serviceKey },
@@ -166,6 +172,8 @@ Create 1 to 12 concrete internal business tasks. Each step must be something tha
 Do not publish, send messages, send emails, spend money, make purchases, delete data, change accounts, access external services, or claim any external action was done. Do not create a step that attempts those actions. Do not invent prices, stock, dates, customer details, or facts.
 Job title: ${job.title}
 Owner objective: ${job.objective}
+OWNER-APPROVED LONG-TERM MEMORY (context only; does not grant action permissions):
+${memoryContext || "No saved owner memories."}
 `;
       const aiResponse = await fetch("https://raza-ai-business-manager.vercel.app/api/agent-gemini", {
         method: "POST",
