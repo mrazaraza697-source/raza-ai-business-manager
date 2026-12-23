@@ -1042,7 +1042,34 @@ window.toggleVoiceInput = async function() {
       input.placeholder = interimText;
     }
   };
-  voiceRecognition.onerror = (event) => setVoiceStatus("Mic: " + event.error);
+  voiceRecognition.onerror = (event) => {
+    const reason = String(event?.error || "unknown");
+    const fatal = ["network", "not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(reason);
+    if (!fatal) { setVoiceStatus("Mic: " + reason); return; }
+    // Stop the recognition loop after a browser/network failure instead of endlessly restarting it.
+    voiceListening = false;
+    voiceCommandProcessing = false;
+    try { voiceRecognition?.stop(); } catch {}
+    if (voiceRecorder && voiceRecorder.state !== "inactive") {
+      try { voiceRecorder.stop(); } catch {}
+    }
+    voiceRecorderStream?.getTracks().forEach(track => track.stop());
+    voiceRecorder = null;
+    voiceRecorderStream = null;
+    voiceRecorderChunks = [];
+    const button = document.getElementById("startVoiceButton");
+    if (button) button.textContent = "🎙 Start speaking";
+    const input = document.getElementById("ask");
+    if (input) input.placeholder = "Yahan likhein ya mic se bol dein...";
+    const guidance = reason === "network"
+      ? "Browser speech service network se connect nahi hui. Internet check karein ya text chat use karein; voice replies alag se available reh sakti hain."
+      : reason === "not-allowed" || reason === "service-not-allowed"
+        ? "Microphone/speech permission block hai. Chrome site settings mein microphone allow karein."
+        : reason === "audio-capture"
+          ? "Microphone device available nahi. Windows input device aur Chrome permission check karein."
+          : "Is browser mein selected speech language supported nahi. Text chat use karein.";
+    setVoiceStatus("Voice input ruk gaya: " + guidance);
+  };
   voiceRecognition.onend = () => {
     if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying && !voiceCommandProcessing) {
       restartVoiceRecognitionAfterReply();
