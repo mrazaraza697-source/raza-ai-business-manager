@@ -771,6 +771,7 @@ async function callAI(handler, payload) {
     throw new Error("AI returned an empty response.");
   }
 
+  callAI.lastResult = result;
   return result.text;
 }
 
@@ -1171,6 +1172,8 @@ window.askAI = async function () {
       businessInfo: businessInfo || "No user-approved long-term memories saved."
     });
     if (pending) pending.textContent = response;
+    const suggestedMemory = callAI.lastResult?.memorySuggestion;
+    if (suggestedMemory) showAIMemorySuggestion(suggestedMemory, pending);
     liveConversation.push({ role: "assistant", text: response });
     saveLiveConversation();
     speakLiveReply(response, userLanguage);
@@ -1194,6 +1197,45 @@ document.addEventListener("keydown", event => {
     askAI();
   }
 });
+
+function showAIMemorySuggestion(memory, anchor) {
+  const panel = document.createElement("div");
+  panel.className = "raza-memory-suggestion";
+  panel.style.cssText = "margin:10px 0;padding:13px;border:1px solid #76632f;border-radius:10px;background:#1b2118;color:#f2f0e8";
+  const title = document.createElement("strong");
+  title.textContent = "Kya is baat ko future ke liye yaad rakhun?";
+  title.style.cssText = "display:block;margin-bottom:7px;font-size:13px";
+  const detail = document.createElement("p");
+  detail.textContent = memory;
+  detail.style.cssText = "margin:0 0 11px;font-size:13px;line-height:1.5;overflow-wrap:anywhere";
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+  const save = document.createElement("button");
+  save.type = "button"; save.className = "btn btn-small"; save.textContent = "Save memory";
+  const dismiss = document.createElement("button");
+  dismiss.type = "button"; dismiss.className = "btn btn-secondary btn-small"; dismiss.textContent = "Not now";
+  dismiss.addEventListener("click", () => panel.remove());
+  save.addEventListener("click", async () => {
+    save.disabled = true; dismiss.disabled = true; save.textContent = "Saving...";
+    try {
+      const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
+      if (authError || !user) throw new Error("Pehle login karein.");
+      const { error } = await window.razaSupabase.from("ai_memories").insert({ user_id: user.id, memory });
+      if (error) throw error;
+      panel.textContent = "Memory aapki approval ke baad securely save ho gayi.";
+      await loadAIMemories();
+    } catch (error) {
+      save.disabled = false; dismiss.disabled = false; save.textContent = "Retry save";
+      const status = document.createElement("p");
+      status.textContent = "Save nahi hua: " + error.message;
+      panel.append(status);
+    }
+  });
+  actions.append(save, dismiss);
+  panel.append(title, detail, actions);
+  if (anchor?.parentNode) anchor.after(panel);
+  else document.getElementById("liveChatMessages")?.append(panel);
+}
 
 async function loadAIMemories() {
   const list = document.getElementById("aiMemoryList");
