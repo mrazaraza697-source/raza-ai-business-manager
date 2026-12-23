@@ -127,6 +127,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
   @media(max-width:760px){.sidebar{background:#0c120e;box-shadow:18px 0 40px #0008}}
 </style>
 
+  <link rel="stylesheet" href="/raza-avatar.css">
 </head>
 <body>
   <aside class="sidebar" aria-label="Main sidebar">
@@ -256,6 +257,10 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
         <div class="form-layout"><article class="card form-card"><h2>New task</h2><p class="card-description">Task save karne ke liye title zaroori hai.</p><div class="fields"><div class="field full"><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="180" placeholder="e.g. The Beauty Vault ke liye weekly content plan"></div><div class="field full"><label for="taskDescription">Details (optional)</label><textarea id="taskDescription" maxlength="3000" placeholder="Task ki tafseel..."></textarea></div><div class="field full"><label for="taskDueDate">Due date (optional)</label><input id="taskDueDate" type="datetime-local"></div></div><div class="form-actions"><button class="btn" id="saveTaskButton" onclick="createWorkspaceTask()">＋ Save task</button></div><p id="taskMessage" role="status" aria-live="polite" class="hint">Tasks aapke signed-in Supabase account mein save honge.</p></article><article class="card activity-card"><div class="section-title"><h2>My task list</h2><div class="form-actions" style="margin:0"><button class="btn btn-secondary btn-small" id="enableTaskNotifications" onclick="enableTaskNotifications()">Enable reminders</button><button class="btn btn-secondary btn-small" onclick="loadWorkspaceTasks()">↻ Refresh</button></div></div><p class="hint" id="taskReminderStatus">Browser reminders work while this app is open. Allow notifications when prompted.</p><div id="taskStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0" aria-live="polite"></div><div id="workspaceTasksList"><p class="hint">Login karein to cloud tasks load honge.</p></div></article></div></section>
 
       <section class="page" id="assistant"><div class="page-heading"><div><div class="eyebrow">Your live AI companion</div><h1>RAZA TECH AI</h1><p class="page-subtitle">Bolo ya type karo. AI tumhari baat samjhega, conversation yaad rakhega aur available safe business tools se kaam karega.</p></div></div>
+        <div class="raza-avatar-panel" id="razaAvatarPanel" data-state="ready" role="status" aria-live="polite">
+          <div class="raza-avatar-visual" aria-hidden="true"><div class="raza-avatar-orbit"></div><div class="raza-avatar-face"><span class="raza-avatar-eye"></span><span class="raza-avatar-eye"></span><span class="raza-avatar-mouth"></span></div></div>
+          <div class="raza-avatar-copy"><strong>RAZA TECH AI</strong><p>Your intelligent business companion</p><span class="raza-avatar-state"><span class="raza-avatar-dot"></span><span id="razaAvatarState">Ready — aap Roman Urdu, Urdu ya English mein baat kar sakte hain.</span></span></div>
+        </div>
         <article class="card form-card">
           <div class="section-title"><h2>Live conversation</h2><span id="voiceStatus" class="output-status" role="status">Ready</span></div>
           <div id="liveChatMessages" aria-live="polite" style="height:min(52vh,520px);min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fafbff">
@@ -3312,5 +3317,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 
+  <script src="/raza-avatar.js" defer></script>
 </body>
 </html>
