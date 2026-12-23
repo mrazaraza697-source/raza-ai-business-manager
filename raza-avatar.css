@@ -1,0 +1,23 @@
+/* RAZA TECH AI live companion avatar — decorative, no camera or biometric capture */
+.raza-avatar-panel{display:flex;align-items:center;gap:18px;margin:0 0 16px;padding:18px 20px;border:1px solid rgba(194,157,74,.34);border-radius:16px;background:linear-gradient(120deg,#081a15,#10291f 58%,#14291e);color:#f6f1e5;overflow:hidden}
+.raza-avatar-visual{position:relative;flex:0 0 94px;width:94px;height:94px;display:grid;place-items:center}
+.raza-avatar-orbit,.raza-avatar-orbit:before{position:absolute;inset:0;border:1px solid rgba(210,177,105,.65);border-radius:50%;animation:razaOrbit 8s linear infinite}
+.raza-avatar-orbit:before{content:"";inset:7px;border-color:rgba(111,180,143,.6);animation:razaPulse 2.8s ease-in-out infinite}
+.raza-avatar-face{position:relative;width:62px;height:70px;border-radius:48% 48% 44% 44%;background:linear-gradient(150deg,#e4c995,#a9804d);box-shadow:0 0 24px rgba(198,162,91,.3);display:flex;justify-content:center;gap:13px;padding-top:27px}
+.raza-avatar-eye{width:5px;height:7px;border-radius:50%;background:#10271e;animation:razaBlink 5s infinite}
+.raza-avatar-mouth{position:absolute;left:50%;top:48px;width:13px;height:5px;border-bottom:2px solid #183428;border-radius:0 0 12px 12px;transform:translateX(-50%)}
+.raza-avatar-copy{min-width:0;flex:1}
+.raza-avatar-copy strong{display:block;font-size:15px;letter-spacing:.08em;color:#e4c985}
+.raza-avatar-copy p{margin:5px 0 0;color:#d5e1d8;font-size:12px;line-height:1.5}
+.raza-avatar-state{display:inline-flex;align-items:center;gap:7px;margin-top:9px;color:#e9d7a8;font-size:11px}
+.raza-avatar-dot{width:7px;height:7px;border-radius:50%;background:#86c99c;box-shadow:0 0 10px #86c99c}
+.raza-avatar-panel[data-state="thinking"] .raza-avatar-orbit,.raza-avatar-panel[data-state="speaking"] .raza-avatar-orbit{animation-duration:2s}
+.raza-avatar-panel[data-state="listening"] .raza-avatar-dot{background:#7bc5ef;box-shadow:0 0 12px #7bc5ef;animation:razaPulse 1s infinite}
+.raza-avatar-panel[data-state="thinking"] .raza-avatar-dot{background:#e6c16f;box-shadow:0 0 12px #e6c16f;animation:razaPulse .8s infinite}
+.raza-avatar-panel[data-state="speaking"] .raza-avatar-mouth{height:10px;border:2px solid #183428;border-top:0;animation:razaSpeak .25s infinite alternate}
+@keyframes razaOrbit{to{transform:rotate(360deg)}}
+@keyframes razaPulse{50%{transform:scale(1.08);opacity:.55}}
+@keyframes razaBlink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.12)}}
+@keyframes razaSpeak{to{height:3px;width:8px}}
+@media(max-width:560px){.raza-avatar-panel{padding:14px}.raza-avatar-visual{flex-basis:76px;width:76px;height:76px}.raza-avatar-face{transform:scale(.85)}}
+@media(prefers-reduced-motion:reduce){.raza-avatar-panel *{animation:none!important}}
