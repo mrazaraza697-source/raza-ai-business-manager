@@ -128,6 +128,22 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
 </style>
 
   <link rel="stylesheet" href="/raza-avatar.css">
+<style id="raza-mobile-navigation">
+  .mobile-nav-backdrop{display:none}
+  @media(max-width:760px){
+    .sidebar{z-index:30;overflow-y:auto;overscroll-behavior:contain;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom))}
+    .sidebar .nav{padding-bottom:12px}
+    .mobile-nav-backdrop{position:fixed;inset:0;z-index:25;display:block;background:rgba(0,0,0,.58);opacity:0;pointer-events:none;transition:opacity .2s ease}
+    body.sidebar-open{overflow:hidden}
+    body.sidebar-open .mobile-nav-backdrop{opacity:1;pointer-events:auto}
+    .topbar{padding-top:env(safe-area-inset-top)}
+    .content-wrap{padding-bottom:max(40px,env(safe-area-inset-bottom))}
+    .nav button{min-height:44px}
+    .menu-toggle{width:42px;height:42px;flex:0 0 42px}
+    .btn,.field input,.field textarea,.field select{min-height:44px}
+  }
+  @media(prefers-reduced-motion:reduce){.sidebar,.mobile-nav-backdrop{transition:none}}
+</style>
 </head>
 <body>
   <aside class="sidebar" aria-label="Main sidebar">
@@ -149,6 +165,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
     </nav>
     <div class="sidebar-bottom"><div class="plan-card"><strong>Your AI workspace</strong><p>Generate ideas, organize business workflows, and keep everything in one place.</p></div><div class="account"><div class="account-avatar">RT</div><div><strong>RAZA TECHNOLOGIES</strong><span>Workspace owner</span></div></div></div>
   </aside>
+  <div class="mobile-nav-backdrop" id="mobileNavBackdrop" aria-hidden="true"></div>
   <main class="main">
     <header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Workspace <strong id="pageTitle">Dashboard</strong></div></div><div class="topbar-right"><span class="top-date">Your business, in one place</span><span class="status-pill"><span class="status-dot"></span>Workspace ready</span><button type="button" class="btn btn-secondary btn-small" id="signOutBtn" onclick="window.signOut()" hidden>Logout</button><span id="logoutStatus" role="status" aria-live="polite" style="font-size:11px;color:#64748b"></span></div></header>
     <div class="content-wrap">
@@ -3388,5 +3405,33 @@ document.addEventListener("DOMContentLoaded", () => {
 </script>
 
   <script src="/raza-avatar.js" defer></script>
+<script id="raza-mobile-navigation-script">
+document.addEventListener("DOMContentLoaded", () => {
+  const menu = document.getElementById("menuToggle");
+  const backdrop = document.getElementById("mobileNavBackdrop");
+  const closeMenu = () => {
+    document.body.classList.remove("sidebar-open");
+    if (menu) menu.setAttribute("aria-expanded", "false");
+  };
+  if (menu) {
+    menu.setAttribute("aria-controls", "mobileNavBackdrop");
+    menu.setAttribute("aria-expanded", "false");
+    menu.addEventListener("click", () => {
+      const isOpen = document.body.classList.toggle("sidebar-open");
+      menu.setAttribute("aria-expanded", String(isOpen));
+    });
+  }
+  if (backdrop) backdrop.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeMenu();
+  });
+  document.querySelectorAll(".sidebar .nav button").forEach(button => {
+    button.addEventListener("click", closeMenu);
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 760) closeMenu();
+  }, { passive: true });
+});
+</script>
 </body>
 </html>
