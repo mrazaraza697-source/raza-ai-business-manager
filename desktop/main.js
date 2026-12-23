@@ -334,6 +334,16 @@ function registerSafeHandlers() {
     }
 
     const endpoint = new URL("/api/device-control.js?action=pair-exchange", base);
+    stage = "checking server pairing route";
+    let routeProbe;
+    try {
+      routeProbe = await fetch(endpoint, { method: "GET", headers: { "Accept": "application/json" } });
+    } catch (error) {
+      throw new Error(`Pairing server check failed (${new URL(base).host}): ${error?.message || String(error)}`);
+    }
+    if (routeProbe.status === 404) {
+      throw new Error(`This Vercel deployment does not contain the device-pairing API (${new URL(base).host}). Dashboard production URL is not ready for desktop pairing. Use the RAZA preview server URL shown in Connect Dashboard, then generate a fresh one-time code.`);
+    }
     stage = "sending request";
     let response;
     try {
