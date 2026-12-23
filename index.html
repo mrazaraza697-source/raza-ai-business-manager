@@ -943,6 +943,35 @@ async function processVerifiedVoiceCommand(text) {
 }
 
 
+let liveConversationUserId = null;
+function saveLiveConversation() {
+  if (!liveConversationUserId) return;
+  try {
+    const safe = liveConversation.slice(-40).map(item => ({
+      role: item.role === "assistant" ? "assistant" : "user",
+      text: String(item.text || "").slice(0, 3000)
+    }));
+    localStorage.setItem("raza_live_conversation_" + liveConversationUserId, JSON.stringify(safe));
+  } catch (error) { console.warn("Conversation local save skipped:", error); }
+}
+function restoreLiveConversation(userId) {
+  if (!userId) return;
+  liveConversationUserId = userId;
+  try {
+    const saved = JSON.parse(localStorage.getItem("raza_live_conversation_" + userId) || "[]");
+    if (!Array.isArray(saved) || !saved.length) return;
+    liveConversation.length = 0;
+    const list = document.getElementById("liveChatMessages");
+    if (list) list.innerHTML = "";
+    saved.slice(-40).forEach(item => {
+      if (!item || !["user", "assistant"].includes(item.role) || typeof item.text !== "string") return;
+      const clean = item.text.slice(0, 3000);
+      liveConversation.push({ role: item.role, text: clean });
+      addLiveChatBubble(clean, item.role);
+    });
+    setVoiceStatus("Pichli conversation restore ho gayi.");
+  } catch (error) { console.warn("Conversation restore skipped:", error); }
+}
 function addLiveChatBubble(text, who) {
   const list = document.getElementById("liveChatMessages");
   if (!list) return;
@@ -1029,7 +1058,7 @@ window.clearLiveConversation = function() {
   liveConversation.length = 0;
   const list = document.getElementById("liveChatMessages");
   if (list) list.innerHTML = "";
-  addLiveChatBubble("Nayi conversation shuru. Batayein, kya kaam karna hai?", "assistant");
+  addLiveChatBubble("Nayi conversation shuru. Batayein, kya kaam karna hai?", "assistant");\n  saveLiveConversation();
   document.getElementById("ask").value = "";
   setVoiceStatus("New conversation");
 };
@@ -1133,7 +1162,7 @@ window.askAI = async function () {
       businessInfo: businessInfo || "No user-approved long-term memories saved."
     });
     if (pending) pending.textContent = response;
-    liveConversation.push({ role: "assistant", text: response });
+    liveConversation.push({ role: "assistant", text: response });\n    saveLiveConversation();
     speakLiveReply(response, userLanguage);
     setVoiceStatus("Ready — aap bol sakte hain");
     const answer = document.getElementById("answer");
@@ -1164,7 +1193,7 @@ async function loadAIMemories() {
   list.textContent = "Memories load ho rahi hain...";
   try {
     const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
-    if (authError || !user) throw new Error("Memories dekhne ke liye login karein.");
+    if (authError || !user) throw new Error("Memories dekhne ke liye login karein.");\n    restoreLiveConversation(user.id);
     const { data, error } = await window.razaSupabase.from("ai_memories")
       .select("id,memory,created_at").eq("user_id", user.id)
       .order("created_at", { ascending: false }).limit(100);
