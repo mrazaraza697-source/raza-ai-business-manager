@@ -1001,9 +1001,10 @@ async function restartVoiceRecognitionAfterReply() {
     } catch (error) { setVoiceStatus("Mic restart nahi hua: " + error.message); }
   }
 }
-function speakLiveReply(text, languageHint) {
-  if (!voiceSpeakingEnabled || !("speechSynthesis" in window)) {
-    setVoiceStatus("Voice output unavailable or switched off.");
+async function speakLiveReply(text, languageHint) {
+  if (!voiceSpeakingEnabled || !("speechSynthesis" in window) || !String(text || "").trim()) {
+    if (!voiceSpeakingEnabled) setVoiceStatus("Jawab text mein tayyar hai — voice replies OFF hain.");
+    else setVoiceStatus("Is browser mein voice replies supported nahi.");
     return;
   }
   const synth = window.speechSynthesis;
@@ -1013,24 +1014,31 @@ function speakLiveReply(text, languageHint) {
   const chooseVoice = () => {
     const voices = synth.getVoices();
     const preferred = language === "ur"
-      ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang)) || voices.find(v => /^en-GB$/i.test(v.lang)) || voices[0]
+      ? voices.find(v => /^ur([_-]|$)/i.test(v.lang)) || voices.find(v => /^hi([_-]|$)/i.test(v.lang)) || voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang)) || voices[0]
       : voices.find(v => /^en-GB$/i.test(v.lang)) || voices.find(v => /^en([_-]|$)/i.test(v.lang)) || voices[0];
-    if (preferred) {
-      utterance.voice = preferred;
-      utterance.lang = preferred.lang;
-    } else {
-      utterance.lang = language === "ur" ? "ur-PK" : "en-GB";
-    }
+    if (preferred) { utterance.voice = preferred; utterance.lang = preferred.lang; }
+    else utterance.lang = language === "ur" ? "ur-PK" : "en-GB";
   };
   chooseVoice();
+  if (!synth.getVoices().length) {
+    await new Promise(resolve => {
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        synth.removeEventListener?.("voiceschanged", done);
+        resolve();
+      };
+      synth.addEventListener?.("voiceschanged", done, { once: true });
+      setTimeout(done, 1200);
+    });
+    chooseVoice();
+  }
   utterance.rate = language === "ur" ? 0.88 : 0.96;
-  utterance.onstart = () => {
-    liveSpeechPlaying = true;
-    setVoiceStatus("Jawab bol raha hoon...");
-  };
+  utterance.onstart = () => { liveSpeechPlaying = true; setVoiceStatus("Jawab bol raha hoon..."); };
   utterance.onerror = (event) => {
     liveSpeechPlaying = false;
-    setVoiceStatus("Voice playback error: " + (event.error || "unknown") + ". Browser speaker/audio settings check karein.");
+    if (event.error !== "canceled" && event.error !== "interrupted") setVoiceStatus("Voice playback error: " + (event.error || "unknown") + ". Phone ka media volume aur browser audio check karein.");
     restartVoiceRecognitionAfterReply();
   };
   utterance.onend = () => {
@@ -1038,27 +1046,24 @@ function speakLiveReply(text, languageHint) {
     setVoiceStatus("Jawab mukammal — aap bol sakte hain");
     restartVoiceRecognitionAfterReply();
   };
-  // Speech output aur microphone ko ek waqt mein chalane se browser playback rok sakta hai.
-  if (voiceRecognition && voiceListening) {
-    try { voiceRecognition.stop(); } catch {}
-  }
+  if (voiceRecognition && voiceListening) { try { voiceRecognition.stop(); } catch {} }
   liveSpeechPlaying = true;
   setVoiceStatus("Awaaz tayyar ho rahi hai...");
-  synth.speak(utterance);
-  // Use the browser's default available voice if an Urdu/Hindi voice is not installed.
-  // Do not submit the same utterance twice; that can cause silent or duplicate playback.
+  try { synth.speak(utterance); }
+  catch (error) { liveSpeechPlaying = false; setVoiceStatus("Voice start nahi hui: " + error.message); restartVoiceRecognitionAfterReply(); }
 }
 window.toggleVoiceOutput = function() {
   voiceSpeakingEnabled = !voiceSpeakingEnabled;
   const button = document.getElementById("voiceOutputButton");
   if (button) button.textContent = voiceSpeakingEnabled ? "🔊 Voice replies: ON" : "🔇 Voice replies: OFF";
-  if (!voiceSpeakingEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (!voiceSpeakingEnabled && "speechSynthesis" in window) { window.speechSynthesis.cancel(); liveSpeechPlaying = false; setVoiceStatus("Voice replies OFF — jawab text mein milega."); }
 };
 window.clearLiveConversation = function() {
   liveConversation.length = 0;
   const list = document.getElementById("liveChatMessages");
   if (list) list.innerHTML = "";
-  addLiveChatBubble("Nayi conversation shuru. Batayein, kya kaam karna hai?", "assistant");\n  saveLiveConversation();
+  addLiveChatBubble("Nayi conversation shuru. Batayein, kya kaam karna hai?", "assistant");
+  saveLiveConversation();
   document.getElementById("ask").value = "";
   setVoiceStatus("New conversation");
 };
@@ -1162,9 +1167,9 @@ window.askAI = async function () {
       businessInfo: businessInfo || "No user-approved long-term memories saved."
     });
     if (pending) pending.textContent = response;
-    liveConversation.push({ role: "assistant", text: response });\n    saveLiveConversation();
+    liveConversation.push({ role: "assistant", text: response });
+    saveLiveConversation();
     speakLiveReply(response, userLanguage);
-    setVoiceStatus("Ready — aap bol sakte hain");
     const answer = document.getElementById("answer");
     if (answer) answer.textContent = response;
   } catch (error) {
@@ -1193,7 +1198,8 @@ async function loadAIMemories() {
   list.textContent = "Memories load ho rahi hain...";
   try {
     const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
-    if (authError || !user) throw new Error("Memories dekhne ke liye login karein.");\n    restoreLiveConversation(user.id);
+    if (authError || !user) throw new Error("Memories dekhne ke liye login karein.");
+    restoreLiveConversation(user.id);
     const { data, error } = await window.razaSupabase.from("ai_memories")
       .select("id,memory,created_at").eq("user_id", user.id)
       .order("created_at", { ascending: false }).limit(100);
