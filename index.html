@@ -823,12 +823,19 @@ let voiceEnrollmentRecording = false;
 
 async function startVoiceAudioCapture() {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Is browser mein audio recording supported nahi.");
-  voiceRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  voiceRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   voiceRecorderChunks = [];
   const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
   voiceRecorder = new MediaRecorder(voiceRecorderStream, mimeType ? { mimeType } : undefined);
   voiceRecorder.ondataavailable = event => { if (event.data?.size) voiceRecorderChunks.push(event.data); };
   voiceRecorder.start(250);
+}
+function discardVoiceAudioCapture() {
+  try { if (voiceRecorder && voiceRecorder.state !== "inactive") voiceRecorder.stop(); } catch {}
+  voiceRecorderStream?.getTracks().forEach(track => track.stop());
+  voiceRecorder = null;
+  voiceRecorderStream = null;
+  voiceRecorderChunks = [];
 }
 function finishVoiceAudioCapture() {
   return new Promise((resolve, reject) => {
@@ -915,7 +922,7 @@ window.toggleVoiceEnrollment = async function() {
 async function processVerifiedVoiceCommand(text) {
   try {
     const blob = await finishVoiceAudioCapture();
-    if (blob.size < 12000) throw new Error("Command recording 5 seconds se chhoti thi. Dobara boliye.");
+    if (blob.size < 8000) throw new Error("Awaaz bohat chhoti thi. Kam az kam 3 seconds bol kar dobara koshish karein.");
     setVoiceStatus("Aapki awaaz verify ho rahi hai...");
     const result = await callVoiceAuth("verify", blob);
     if (!result.verified) {
@@ -1076,7 +1083,17 @@ window.toggleVoiceInput = async function() {
       input.placeholder = interimText;
     }
   };
-  voiceRecognition.onerror = (event) => setVoiceStatus("Mic: " + event.error);
+  voiceRecognition.onerror = (event) => {
+    const recoverable = event.error === "no-speech" || event.error === "aborted";
+    setVoiceStatus("Mic: " + event.error + (event.error === "network" ? " — internet connection check karein, phir dobara mic start karein." : ""));
+    if (!recoverable) {
+      voiceListening = false;
+      voiceCommandProcessing = false;
+      discardVoiceAudioCapture();
+      const button = document.getElementById("startVoiceButton");
+      if (button) button.textContent = "🎙 Start speaking";
+    }
+  };
   voiceRecognition.onend = () => {
     if (voiceListening && !liveAssistantBusy && !liveSpeechPlaying && !voiceCommandProcessing) {
       restartVoiceRecognitionAfterReply();
