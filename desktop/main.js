@@ -224,7 +224,7 @@ async function readDeviceCredential() {
 async function heartbeatPairedDevice() {
   const record = await readDeviceCredential();
   if (!record?.deviceToken || !record?.deviceId || !record?.apiBaseUrl) return { paired: false };
-  const endpoint = new URL("/api/device-control.js?action=heartbeat", record.apiBaseUrl);
+  const endpoint = new URL("/api/device-control?action=heartbeat", record.apiBaseUrl);
   const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken }, body: JSON.stringify({ agent_version: app.getVersion() }) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, message: data.error || "Heartbeat failed." };
@@ -333,7 +333,7 @@ function registerSafeHandlers() {
       throw new Error(`Pairing stopped at ${stage}: ${error?.message || String(error)}`);
     }
 
-    const endpoint = new URL("/api/device-control.js?action=pair-exchange", base);
+    const endpoint = new URL("/api/device-control?action=pair-exchange", base);
     stage = "checking server pairing route";
     let routeProbe;
     try {
