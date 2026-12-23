@@ -1009,6 +1009,8 @@ async function speakLiveReply(text, languageHint) {
   }
   const synth = window.speechSynthesis;
   synth.cancel();
+  liveSpeechPlaying = true;
+  if (voiceRecognition && voiceListening) { try { voiceRecognition.stop(); } catch {} }
   const language = languageHint || detectLiveLanguage(text);
   const utterance = new SpeechSynthesisUtterance(String(text || "").slice(0, 3500));
   const chooseVoice = () => {
@@ -1153,6 +1155,8 @@ window.askAI = async function () {
   try {
     const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
     if (authError || !user) throw new Error("Pehle account mein login karein.");
+    liveConversationUserId = user.id;
+    saveLiveConversation();
     const { data, error } = await window.razaSupabase.from("ai_memories")
       .select("memory").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
     if (error) throw error;
