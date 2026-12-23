@@ -474,9 +474,16 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV
 </div>
       </section>
 
-      <section class="page" id="email"><div class="page-heading"><div><div class="eyebrow">Clear business communication</div><h1>Email Manager</h1><p class="page-subtitle">Create a professional email draft from your subject and key points.</p></div></div>
-        <div class="form-layout"><article class="card form-card"><h2>Email brief</h2><p class="card-description">Provide your goal and the details that must be included. The result is not sent automatically.</p><div class="fields"><div class="field full"><label for="emailSubject">Purpose or subject</label><input id="emailSubject" placeholder="e.g. Follow up after a product demo"></div><div class="field full"><label for="emailText">Key points and details</label><textarea id="emailText" placeholder="What should the recipient know or do?"></textarea></div></div><div class="form-actions"><button class="btn" onclick="makeEmail()">✉&nbsp; Generate email</button></div></article>
-          <article class="card output-card"><div class="output-top"><h2>Email draft</h2><span class="output-status">Not sent</span></div><div class="output-box" id="emailOutput" aria-live="polite" data-placeholder="Your subject line and email will appear here."></div><div class="form-actions"><button class="btn btn-secondary btn-small" onclick="saveOutput('emailOutput')">Save email</button></div></article></div>
+      <section class="page" id="email"><div class="page-heading"><div><div class="eyebrow">Clear business communication</div><h1>Email Manager</h1><p class="page-subtitle">Prepare accurate, reviewable business emails. RAZA never sends an email from this screen.</p></div></div>
+        <div class="notice"><strong>Owner control:</strong> AI sirf draft banata hai. Recipient aur message check karne ke baad aap apne email app mein khud send karein.</div>
+        <div class="form-layout"><article class="card form-card"><h2>Email brief</h2><p class="card-description">Recipient type, purpose aur confirmed details dein. Missing names, dates ya prices invent nahi kiye jayenge.</p><div class="fields">
+          <div class="field full"><label for="emailRecipient">Recipient / audience</label><input id="emailRecipient" placeholder="e.g. Customer, supplier, business partner"></div>
+          <div class="field full"><label for="emailSubject">Purpose or subject</label><input id="emailSubject" placeholder="e.g. Follow up after a product demo"></div>
+          <div class="field"><label for="emailTone">Tone</label><select id="emailTone"><option>Professional</option><option>Friendly</option><option>Formal</option><option>Apologetic</option><option>Persuasive</option><option>Concise</option></select></div>
+          <div class="field"><label for="emailLanguage">Language</label><select id="emailLanguage"><option value="English">English</option><option value="Urdu">Urdu</option><option value="Roman Urdu">Roman Urdu</option><option value="Match my language">Match my language</option></select></div>
+          <div class="field full"><label for="emailText">Key points and confirmed details</label><textarea id="emailText" placeholder="What should the recipient know or do? Include only confirmed dates, prices, names and commitments."></textarea></div>
+        </div><div class="form-actions"><button class="btn" onclick="makeEmail()">✉&nbsp; Generate email</button><button class="btn btn-secondary" type="button" onclick="clearEmailForm()">Clear</button></div></article>
+          <article class="card output-card"><div class="output-top"><h2>Email draft</h2><span class="output-status">Not sent</span></div><div class="output-box" id="emailOutput" aria-live="polite" data-placeholder="Your subject line and email will appear here."></div><div class="form-actions"><button class="btn btn-secondary btn-small" type="button" onclick="copyEmailDraft()">Copy draft</button><button class="btn btn-secondary btn-small" type="button" onclick="saveOutput('emailOutput')">Save in RAZA</button></div><p class="hint">Copy draft se aap ise Gmail/Outlook mein paste kar sakte hain. Is button se email send nahi hoti.</p></article></div>
       </section>
 
       <section class="page" id="automation"><div class="page-heading"><div><div class="eyebrow">Design better workflows</div><h1>Business Automation</h1><p class="page-subtitle">Describe a repetitive process and get a safe, practical workflow design to review.</p></div></div>
@@ -1593,26 +1600,48 @@ window.renderBusinessVideo = async function () {
 async function makeEmail() {
   const subject = document.getElementById("emailSubject").value.trim();
   const details = document.getElementById("emailText").value.trim();
-  const button = document.querySelector("#email button");
+  const recipient = document.getElementById("emailRecipient").value.trim();
+  const tone = document.getElementById("emailTone").value;
+  const language = document.getElementById("emailLanguage").value;
+  const button = document.querySelector('#email button[onclick="makeEmail()"]');
 
   if (!subject && !details) {
-    return alert("Email ka subject ya details likhein.");
+    return alert("Email ka purpose ya details likhein.");
   }
 
-  await runAI(
-    "email",
-    {
-      business: "RAZA TECHNOLOGIES AI",
-      recipient: "Business customer or professional contact",
-      purpose: subject,
-      keyPoints: details,
-      tone: "Professional",
-      language: "English",
-      details
-    },
-    "emailOutput",
-    button
-  );
+  return await runAI("email", {
+    business: localStorage.getItem("raza_workspace_name") || "RAZA TECHNOLOGIES AI",
+    recipient: recipient || "Business customer or professional contact",
+    purpose: subject,
+    keyPoints: details,
+    tone,
+    language,
+    details
+  }, "emailOutput", button);
+}
+
+async function copyEmailDraft() {
+  const output = document.getElementById("emailOutput");
+  const draft = output?.textContent?.trim() || "";
+  if (!draft || draft === output.dataset.placeholder || draft.startsWith("Error:")) {
+    return alert("Pehle email draft generate karein.");
+  }
+  try {
+    await navigator.clipboard.writeText(draft);
+    alert("Email draft copy ho gaya. Ab Gmail ya Outlook mein paste kar sakte hain.");
+  } catch {
+    alert("Clipboard access nahi mila. Draft select karke manually copy karein.");
+  }
+}
+
+function clearEmailForm() {
+  ["emailRecipient", "emailSubject", "emailText"].forEach(id => {
+    const field = document.getElementById(id);
+    if (field) field.value = "";
+  });
+  document.getElementById("emailTone").value = "Professional";
+  document.getElementById("emailLanguage").value = "English";
+  document.getElementById("emailOutput").textContent = "";
 }
 
 function saveSettings() {
