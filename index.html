@@ -1220,6 +1220,13 @@ function showAIMemorySuggestion(memory, anchor) {
     try {
       const { data: { user }, error: authError } = await window.razaSupabase.auth.getUser();
       if (authError || !user) throw new Error("Pehle login karein.");
+      const { data: existing, error: lookupError } = await window.razaSupabase.from("ai_memories")
+        .select("id").eq("user_id", user.id).eq("memory", memory).limit(1);
+      if (lookupError) throw lookupError;
+      if (existing?.length) {
+        panel.textContent = "Yeh memory pehle se save hai.";
+        return;
+      }
       const { error } = await window.razaSupabase.from("ai_memories").insert({ user_id: user.id, memory });
       if (error) throw error;
       panel.textContent = "Memory aapki approval ke baad securely save ho gayi.";
