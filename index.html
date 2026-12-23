@@ -56,6 +56,35 @@
     @media(max-width:1080px){.sidebar{width:220px}.main{margin-left:220px}.content-wrap{padding-right:26px;padding-left:26px}.topbar{padding-right:26px;padding-left:26px}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:760px){.sidebar{width:252px;transform:translateX(-101%);transition:transform .22s ease;box-shadow:18px 0 40px #19233c14}body.sidebar-open .sidebar{transform:translateX(0)}.main{margin-left:0}.menu-toggle{display:inline-grid;place-items:center}.topbar{height:62px;padding:0 17px}.content-wrap{padding:26px 17px 40px}.form-layout,.dashboard-grid,.settings-grid{grid-template-columns:1fr}.output-card{position:static}.page-heading{align-items:flex-start;flex-direction:column}.feature-grid{grid-template-columns:1fr}.top-date{display:none}}
     @media(max-width:480px){.stats-grid{gap:10px}.stat-card{min-height:105px;padding:14px}.stat-value{font-size:22px}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.quick-grid{gap:9px}.quick-action{min-height:100px;flex-direction:column;gap:8px;padding:12px}.topbar-right .status-pill{padding:7px 8px;font-size:10px}}
+  
+    /* Mobile-first assistant and task workspace refinements */
+    @media(max-width:760px){
+      #assistant .card,#tasks .card{padding:16px}
+      #assistant .page-subtitle,#tasks .page-subtitle{font-size:12px;line-height:1.55}
+      #liveChatMessages{height: min(48dvh, 430px)!important;min-height:220px!important;padding:11px!important;overscroll-behavior:contain}
+      #assistant #ask{font-size:16px;min-height:76px}
+      #assistant .form-actions{gap:8px}
+      #assistant .form-actions .btn{flex:1 1 145px;min-height:44px;padding:0 10px}
+      #assistant #voiceIdentityStatus{padding:9px 10px;border-radius:9px;background:#f7f8fc}
+      #tasks .section-title{align-items:flex-start;flex-wrap:wrap}
+      #tasks #taskStats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+      #tasks #taskStats>*{min-width:0}
+      #tasks .form-actions .btn{min-height:44px}
+      #tasks #plannerGoal,#tasks #plannerDeadline,#tasks #plannerPriority,#tasks #plannerDetails,
+      #tasks #taskTitle,#tasks #taskDescription,#tasks #taskDueDate{font-size:16px}
+      #tasks #agentJobsList .card,#tasks #workspaceTasksList .card{padding:14px!important;overflow-wrap:anywhere}
+      #tasks #agentJobsList .form-actions,#tasks #workspaceTasksList .form-actions{flex-wrap:wrap}
+      #tasks #agentJobsList .form-actions .btn,#tasks #workspaceTasksList .form-actions .btn{flex:1 1 120px;min-height:44px}
+      #tasks #enableTaskNotifications{white-space:normal}
+    }
+    @media(max-width:420px){
+      #assistant .form-actions .btn{flex-basis:100%}
+      #tasks #taskStats{grid-template-columns:1fr!important}
+      #tasks .section-title>div.form-actions{width:100%;flex-wrap:wrap}
+      #tasks .section-title>div.form-actions .btn{flex:1 1 120px}
+      #liveChatMessages{height:44dvh!important}
+    }
+
   </style>
 <style>html.raza-auth-pending body > .sidebar,html.raza-auth-pending body > .main{visibility:hidden!important;pointer-events:none!important}</style>
   <script>document.documentElement.classList.add("raza-auth-pending");</script>
