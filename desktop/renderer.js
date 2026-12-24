@@ -243,7 +243,7 @@ async function refreshDevicePairStatus() {
     const result = await window.razaDesktop.deviceStatus();
     if (!result.paired) status.textContent = "Not paired. Dashboard se one-time code generate karein.";
     else if (result.revoked) status.textContent = "Device access revoke ho chuki hai. Dashboard se is device ko remove karke dobara pair karein.";
-    else status.textContent = (result.online ? "Connected" : "Paired but offline") + " · " + (result.deviceName || "Windows PC") + " · Permissions: " + (result.capabilities || []).join(", ");
+    else { const deviceId = result.deviceId ? " · ID …" + String(result.deviceId).slice(-8) : ""; const server = result.apiBaseUrl ? " · Server: " + new URL(result.apiBaseUrl).host : ""; const detail = result.message ? " · " + result.message : ""; status.textContent = (result.online ? "Connected" : "Paired but offline") + " · " + (result.deviceName || "Windows PC") + deviceId + server + " · Permissions: " + (result.capabilities || []).join(", ") + detail; }
   } catch (error) { status.textContent = "Connection check failed: " + (error.message || "Unknown error"); }
   finally { $("refreshDeviceStatus").disabled = false; }
 }
