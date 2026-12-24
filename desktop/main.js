@@ -110,11 +110,28 @@ function registerSafeHandlers() {
     if (!/^[A-Za-z0-9_-]{24,100}$/.test(pairingCode) || !name) throw new Error("Dashboard ka valid pairing code aur device name enter karein.");
     const base = validateDeviceApiBase(apiBaseUrl);
     const endpoint = new URL("/api/device-control?action=pair-exchange", base);
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: pairingCode, device_name: name, agent_version: app.getVersion() })
-    });
+    let routeProbe;
+    try {
+      routeProbe = await fetch(endpoint, { method: "GET", headers: { "Accept": "application/json" } });
+    } catch (error) {
+      throw new Error("Pairing server se connection nahi hua: " + (error?.message || String(error)));
+    }
+    if (routeProbe.status === 404) {
+      throw new Error("Is server par Windows pairing API deploy nahi hai. Dashboard aur Desktop dono mein RAZA preview URL use karein: " + base);
+    }
+    if (routeProbe.status !== 405) {
+      throw new Error("Pairing API check unexpected HTTP " + routeProbe.status + ". Server URL dobara check karein: " + base);
+    }
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: pairingCode, device_name: name, agent_version: app.getVersion() })
+      });
+    } catch (error) {
+      throw new Error("Pairing request send nahi hui: " + (error?.message || String(error)));
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.device_token || !data.device_id) throw new Error(data.error || "Device pairing failed.");
     await saveDeviceCredential({ deviceId: data.device_id, deviceToken: data.device_token, apiBaseUrl: base, deviceName: name, pairedAt: new Date().toISOString() });
