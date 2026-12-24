@@ -296,3 +296,6 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Live Preview route probe timed out and remains unverified in this environment.
 - GitHub Actions run `51820903872` completed successfully.
 - Installer artifact `raza-tech-ai-windows-installer` ID `17862395913` was produced successfully for companion `0.2.5`; live laptop install and pairing remain unverified.
+- On 2026-12-24, the 0.2.5 unpacked Electron runtime launched successfully and the `RAZA TECH AI — Desktop` window/process were detected.
+- Local NSIS packaging hit an environment-level mmap/internal compiler error, while the hosted GitHub Actions installer remains the verified build.
+- Dashboard heartbeat/online state remains unverified without authenticated Supabase access; no credential or pairing code was read or shared.

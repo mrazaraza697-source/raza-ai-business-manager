@@ -148,3 +148,7 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
  - Verified GitHub Actions run `51820903872` completed successfully on 2026-12-25.
 - Verified installer artifact `raza-tech-ai-windows-installer`, artifact ID `17862395913`, size `102,020,833` bytes, SHA-256 `ff2d5db757443cd76abea0d96aa1b0b6f3304dac62d79aa252ab168acc641c61`, expires `2027-01-08`.
 - Next exact step: download the 0.2.5 installer from run `51820903872`, install it on the Windows laptop, open Connect Dashboard, and perform a fresh pairing/heartbeat test using the latest branch Preview URL. Do not share the pairing code or device token in chat.
+ - Local 0.2.5 unpacked runtime launched successfully on 2026-12-24: process `RAZA TECH AI` and window `RAZA TECH AI — Desktop` were detected.
+- Local NSIS installer packaging failed because the host could not create the NSIS mmap (internal compiler error); this is separate from the successful hosted GitHub Actions installer build.
+- Live Dashboard heartbeat state was not verified server-side because this chat environment did not expose an authenticated Supabase session or service credential; no pairing code or device token was requested or disclosed.
+- Next exact step: install/run the hosted 0.2.5 installer artifact, open Connect Dashboard, use the latest branch Preview URL, and verify the existing device heartbeat. If the app is already paired, do not re-pair; use Refresh connection. Then verify Dashboard shows the device Online within 150 seconds.
