@@ -160,3 +160,12 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - Source confirms Dashboard enables `desktop.control` only for an active paired device with a recent heartbeat; the handler returns 409 while the device is offline. Every action batch still requires a separate Windows "Allow once" prompt.
 - This chat's browser has no signed-in Dashboard session, and the companion window was not available for heartbeat; no password, pairing code, or device token was requested.
 - Next exact step: owner signs into the supplied Preview in their own browser and opens the already paired 0.2.5 companion, then refreshes connection. Once Dashboard shows the device online, use the already-given approval to enable desktop control; do not re-pair or issue any mouse/keyboard action without separate approval.
+
+
+## Unified identity and voice safety repair (2026-12-24)
+- Fixed `desktop/main.js` heartbeat behavior: it no longer overwrites the server URL saved during pairing. It validates and normalizes the saved HTTPS RAZA Vercel origin, then uses that same origin for heartbeat/result endpoints. This prevents Windows and the owner's selected Chrome Preview from drifting to different deployments.
+- Bumped the Windows companion to `0.2.6`; updated `desktop/package-lock.json`.
+- `node --check` passed for desktop `main.js`, `renderer.js`, and `preload.cjs`.
+- Voice readiness is still incomplete: the web dashboard has an optional Detectif enrollment/verification flow requiring `DETECTIF_API_KEY`, and the desktop prototype has local Urdu speech recognition but no speaker-identity verification for desktop commands. Do not claim that the full laptop is restricted to the owner's voice yet.
+- Full autonomous laptop operation is also not complete: allowed desktop actions remain a narrow set with a Dashboard approval plus a per-batch Windows confirmation; file operations remain constrained/read-only. Do not remove these gates.
+- Next exact step: confirm the hosted 0.2.6 build succeeds, install/launch it, and verify its saved Preview URL and heartbeat. Then implement and test an explicit shared owner-voice authorization gate before any voice-triggered desktop command; voice match alone must not authorize sensitive actions.

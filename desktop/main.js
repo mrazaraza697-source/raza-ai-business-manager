@@ -225,20 +225,20 @@ async function heartbeatPairedDevice() {
   const record = await readDeviceCredential();
   if (!record?.deviceToken || !record?.deviceId || !record?.apiBaseUrl) return { paired: false };
 
-  // Keep the existing secure device token, but direct this PC to the exact Dashboard deployment selected by the owner.
-  if (record.apiBaseUrl !== DEVICE_API_DEFAULT) {
-    record.apiBaseUrl = DEVICE_API_DEFAULT;
+  const apiBaseUrl = validateDeviceApiBase(record.apiBaseUrl);
+  if (record.apiBaseUrl !== apiBaseUrl) {
+    record.apiBaseUrl = apiBaseUrl;
     await saveDeviceCredential(record);
   }
 
-  const endpoint = new URL("/api/router?handler=device-control&action=heartbeat", record.apiBaseUrl);
+  const endpoint = new URL("/api/router?handler=device-control&action=heartbeat", apiBaseUrl);
   const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken }, body: JSON.stringify({ agent_version: app.getVersion() }) });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, deviceId: record.deviceId, apiBaseUrl: record.apiBaseUrl, message: data.error || "Heartbeat failed." };
+  if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, deviceId: record.deviceId, apiBaseUrl, message: data.error || "Heartbeat failed." };
   if (Array.isArray(data.commands) && data.commands.length) {
     for (const command of data.commands.slice(0, 1)) await processDeviceCommand(record, command);
   }
-  return { paired: true, online: true, deviceId: data.device_id, apiBaseUrl: record.apiBaseUrl, capabilities: data.capabilities || [], pendingCommands: Array.isArray(data.commands) ? data.commands.length : 0 };
+  return { paired: true, online: true, deviceId: data.device_id, apiBaseUrl, capabilities: data.capabilities || [], pendingCommands: Array.isArray(data.commands) ? data.commands.length : 0 };
 }
 
 function isTrustedSender(event) {

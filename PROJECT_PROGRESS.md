@@ -305,3 +305,10 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - The owner explicitly approved enabling full-laptop keyboard/mouse permission. No permission change or desktop command was made.
 - The existing backend requires an active paired device and a recent heartbeat before it enables `desktop.control`; the Dashboard is signed out here and the companion was not available to heartbeat.
 - Next: owner signs in to that Preview and opens the already paired 0.2.5 companion to restore heartbeat. Then enable the approved permission. Keep per-batch Windows confirmation; do not perform a mouse/keyboard action without separate approval.
+
+## Unified Windows/Chrome identity endpoint repair (2026-12-24)
+- Fixed heartbeat to preserve and validate the exact RAZA Vercel origin saved by pairing instead of rewriting it to a compiled-in Preview URL.
+- Bumped desktop companion to `0.2.6` and synchronized the lockfile.
+- Desktop syntax checks passed.
+- Voice biometric is not end-to-end enabled for laptop actions: web voice verification depends on the unverified Detectif configuration; desktop speech recognition does not authenticate speaker identity. Full laptop control and "owner voice only" are not ready to claim.
+- Next: verify hosted 0.2.6 build, install it, and confirm Dashboard heartbeat; separately build and validate an authenticated owner-voice gate while preserving per-action local confirmations.
