@@ -312,3 +312,6 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Desktop syntax checks passed.
 - Voice biometric is not end-to-end enabled for laptop actions: web voice verification depends on the unverified Detectif configuration; desktop speech recognition does not authenticate speaker identity. Full laptop control and "owner voice only" are not ready to claim.
 - Next: verify hosted 0.2.6 build, install it, and confirm Dashboard heartbeat; separately build and validate an authenticated owner-voice gate while preserving per-action local confirmations.
+- GitHub Actions installer run `51902865130` and syntax run `51902865014` both succeeded. Artifact ID `17894427672` has SHA-256 `e3d6166e413f586c10da37fc9dd3a6b88cc69e8cc0f5956c6a28406883851524`.
+- Supplied Preview root returned HTTP 200; unauthenticated heartbeat POST returned expected HTTP 401. Owner-device heartbeat is still not verified.
+- Full cross-device voice-only agent is not ready: companion 0.2.6 still needs owner-machine installation/heartbeat, and voice identity is not enforced by local desktop command execution.
