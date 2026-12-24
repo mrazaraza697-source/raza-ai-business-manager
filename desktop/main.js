@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
 const API_URL = "https://raza-ai-business-manager.vercel.app/api/router?handler=assistant";
-const DEVICE_API_DEFAULT = "https://raza-ai-business-manager.vercel.app";
+const DEVICE_API_DEFAULT = "https://raza-ai-business-manager-git-raza-t-c962f8-raza-technologies-ai.vercel.app";
 let mainWindow;
 let authSession = null;
 
@@ -39,7 +39,7 @@ async function readDeviceCredential() {
 async function heartbeatPairedDevice() {
   const record = await readDeviceCredential();
   if (!record?.deviceToken || !record?.deviceId || !record?.apiBaseUrl) return { paired: false };
-  const endpoint = new URL("/api/router?handler=device-control&action=heartbeat", record.apiBaseUrl);
+  const endpoint = new URL("/api/device-control?action=heartbeat", record.apiBaseUrl);
   const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken }, body: JSON.stringify({ agent_version: app.getVersion() }) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, message: data.error || "Heartbeat failed." };
@@ -109,7 +109,7 @@ function registerSafeHandlers() {
     const name = typeof deviceName === "string" ? deviceName.trim().slice(0, 100) : "";
     if (!/^[A-Za-z0-9_-]{24,100}$/.test(pairingCode) || !name) throw new Error("Dashboard ka valid pairing code aur device name enter karein.");
     const base = validateDeviceApiBase(apiBaseUrl);
-    const endpoint = new URL("/api/router?handler=device-control&action=pair-exchange", base);
+    const endpoint = new URL("/api/device-control?action=pair-exchange", base);
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
