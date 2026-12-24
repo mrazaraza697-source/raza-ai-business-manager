@@ -299,3 +299,9 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - On 2026-12-24, the 0.2.5 unpacked Electron runtime launched successfully and the `RAZA TECH AI — Desktop` window/process were detected.
 - Local NSIS packaging hit an environment-level mmap/internal compiler error, while the hosted GitHub Actions installer remains the verified build.
 - Dashboard heartbeat/online state remains unverified without authenticated Supabase access; no credential or pairing code was read or shared.
+
+## Desktop-control permission attempt (2026-12-24)
+- The owner supplied a Preview deployment URL; it returned HTTP 200 and rendered the account sign-in screen.
+- The owner explicitly approved enabling full-laptop keyboard/mouse permission. No permission change or desktop command was made.
+- The existing backend requires an active paired device and a recent heartbeat before it enables `desktop.control`; the Dashboard is signed out here and the companion was not available to heartbeat.
+- Next: owner signs in to that Preview and opens the already paired 0.2.5 companion to restore heartbeat. Then enable the approved permission. Keep per-batch Windows confirmation; do not perform a mouse/keyboard action without separate approval.

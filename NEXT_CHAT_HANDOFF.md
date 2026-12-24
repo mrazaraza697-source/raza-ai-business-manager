@@ -152,3 +152,11 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - Local NSIS installer packaging failed because the host could not create the NSIS mmap (internal compiler error); this is separate from the successful hosted GitHub Actions installer build.
 - Live Dashboard heartbeat state was not verified server-side because this chat environment did not expose an authenticated Supabase session or service credential; no pairing code or device token was requested or disclosed.
 - Next exact step: install/run the hosted 0.2.5 installer artifact, open Connect Dashboard, use the latest branch Preview URL, and verify the existing device heartbeat. If the app is already paired, do not re-pair; use Refresh connection. Then verify Dashboard shows the device Online within 150 seconds.
+
+
+## Desktop-control enablement attempt (2026-12-24)
+- Owner supplied Preview URL `https://raza-ai-business-manager-i4cgf5xzr-raza-technologies-ai.vercel.app/`; HTTP HEAD returned 200 and the page opened to the RAZA account sign-in screen.
+- Owner explicitly approved enabling full keyboard/mouse permission for the whole laptop. No permission was changed and no desktop action was queued.
+- Source confirms Dashboard enables `desktop.control` only for an active paired device with a recent heartbeat; the handler returns 409 while the device is offline. Every action batch still requires a separate Windows "Allow once" prompt.
+- This chat's browser has no signed-in Dashboard session, and the companion window was not available for heartbeat; no password, pairing code, or device token was requested.
+- Next exact step: owner signs into the supplied Preview in their own browser and opens the already paired 0.2.5 companion, then refreshes connection. Once Dashboard shows the device online, use the already-given approval to enable desktop control; do not re-pair or issue any mouse/keyboard action without separate approval.
