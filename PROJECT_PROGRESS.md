@@ -288,3 +288,9 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - No new command was created, no device was revoked, no database mutation was made, and Production was not changed during this check.
 - Next exact step: restore the Windows companion heartbeat first (open the existing desktop app and use its Connect Dashboard refresh; do not re-pair). Verify `last_seen_at` advances to within 150 seconds. Only then create one fresh read-only metadata request and confirm its Approve button appears in the Dashboard. Continue with local folder selection and local consent before metadata listing.
 - Remaining unverified: user-laptop live heartbeat recovery, fresh request/approval/local consent/result round-trip, expiry/revocation negative tests, and local runtime tests for the `0.2.4` companion. Do not enable file writes, shell commands, app launch, mouse/keyboard automation or browser control until the read-only flow and security tests pass.
+
+## Desktop pairing route hardening (2026-12-23)
+- Fixed all remaining desktop pairing/heartbeat/completion endpoints to use `/api/router?handler=device-control&action=...`.
+- Desktop JavaScript syntax checks passed.
+- Companion package version bumped from `0.2.4` to `0.2.5`.
+- Live Preview route probe timed out and remains unverified in this environment.

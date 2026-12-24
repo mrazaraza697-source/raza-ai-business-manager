@@ -136,3 +136,12 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - This is source-code implementation only. It has NOT been built or tested on the owner Windows laptop. Screen capture, foreground-window metadata, Electron permissions, and PowerShell behavior remain unverified on the target machine.
 - Real mouse/keyboard actions are intentionally NOT enabled yet. Next step: owner pulls this branch and verifies the new Screen Awareness capture. Then implement explicit user-started control mode, emergency stop, strict click/type/hotkey allowlists, action logs, and post-action screenshot verification before allowing any actual input.
 - Existing reminder add validation remains unverified and unchanged; inspect the `datetime-local` value conversion and main-process date validation after screen capture is tested.
+
+
+## Desktop pairing route hardening (2026-12-23)
+- Fixed the remaining Windows companion API route mismatch in `desktop/main.js`: pairing, heartbeat, command completion, and desktop-action completion now use `/api/router?handler=device-control&action=...`.
+- Removed remaining `/api/device-control` and `/api/router.js?handler=device-control` references from the desktop source.
+- Desktop JavaScript syntax checks passed for `main.js`, `renderer.js`, and `preload.cjs`.
+- Bumped the Windows companion installer version to `0.2.5` so this route fix is distinguishable from the previously installed build.
+- Live Preview route probing timed out from this environment; it was not claimed as verified.
+- Next exact step: commit and push this branch to trigger the Windows installer build, verify CI/Preview, then install `0.2.5` and perform a fresh pairing/heartbeat test without sharing secrets or pairing codes in chat.
