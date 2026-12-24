@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUPABASE_URL = "https://wdxqnoyjclplrgtudqfp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
 const API_URL = "https://raza-ai-business-manager.vercel.app/api/router?handler=assistant";
-const DEVICE_API_DEFAULT = "https://raza-ai-business-manager-git-raza-t-c962f8-raza-technologies-ai.vercel.app";
+const DEVICE_API_DEFAULT = "https://raza-ai-business-manager-i4cgf5xzr-raza-technologies-ai.vercel.app";
 let mainWindow;
 let authSession = null;
 
