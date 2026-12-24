@@ -294,3 +294,5 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Desktop JavaScript syntax checks passed.
 - Companion package version bumped from `0.2.4` to `0.2.5`.
 - Live Preview route probe timed out and remains unverified in this environment.
+- GitHub Actions run `51820903872` completed successfully.
+- Installer artifact `raza-tech-ai-windows-installer` ID `17862395913` was produced successfully for companion `0.2.5`; live laptop install and pairing remain unverified.

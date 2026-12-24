@@ -145,3 +145,6 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - Bumped the Windows companion installer version to `0.2.5` so this route fix is distinguishable from the previously installed build.
 - Live Preview route probing timed out from this environment; it was not claimed as verified.
 - Next exact step: commit and push this branch to trigger the Windows installer build, verify CI/Preview, then install `0.2.5` and perform a fresh pairing/heartbeat test without sharing secrets or pairing codes in chat.
+ - Verified GitHub Actions run `51820903872` completed successfully on 2026-12-25.
+- Verified installer artifact `raza-tech-ai-windows-installer`, artifact ID `17862395913`, size `102,020,833` bytes, SHA-256 `ff2d5db757443cd76abea0d96aa1b0b6f3304dac62d79aa252ab168acc641c61`, expires `2027-01-08`.
+- Next exact step: download the 0.2.5 installer from run `51820903872`, install it on the Windows laptop, open Connect Dashboard, and perform a fresh pairing/heartbeat test using the latest branch Preview URL. Do not share the pairing code or device token in chat.
