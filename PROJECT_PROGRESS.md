@@ -295,7 +295,7 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Companion package version bumped from `0.2.4` to `0.2.5`.
 - Live Preview route probe timed out and remains unverified in this environment.
 - GitHub Actions run `51820903872` completed successfully.
-- Installer artifact `raza-tech-ai-windows-installer` ID `17862395913` was produced successfully for companion `0.2.5`; live laptop install and pairing remain unverified.
+- Installer artifact `raza-tech-ai-windows-installer` ID `17862395913` was produced successfully for companion `0.2.5`; this is an earlier build, superseded by the 0.2.6 installation recorded below.
 - On 2026-12-24, the 0.2.5 unpacked Electron runtime launched successfully and the `RAZA TECH AI — Desktop` window/process were detected.
 - Local NSIS packaging hit an environment-level mmap/internal compiler error, while the hosted GitHub Actions installer remains the verified build.
 - Dashboard heartbeat/online state remains unverified without authenticated Supabase access; no credential or pairing code was read or shared.
@@ -314,4 +314,7 @@ Check GitHub Actions for `Windows Companion Build` on branch `fix-desktop-pairin
 - Next: verify hosted 0.2.6 build, install it, and confirm Dashboard heartbeat; separately build and validate an authenticated owner-voice gate while preserving per-action local confirmations.
 - GitHub Actions installer run `51902865130` and syntax run `51902865014` both succeeded. Artifact ID `17894427672` has SHA-256 `e3d6166e413f586c10da37fc9dd3a6b88cc69e8cc0f5956c6a28406883851524`.
 - Supplied Preview root returned HTTP 200; unauthenticated heartbeat POST returned expected HTTP 401. Owner-device heartbeat is still not verified.
-- Full cross-device voice-only agent is not ready: companion 0.2.6 still needs owner-machine installation/heartbeat, and voice identity is not enforced by local desktop command execution.
+- Full cross-device voice-only agent is not ready: companion 0.2.6 is installed locally, but device heartbeat is unverified and voice identity is not enforced by local desktop command execution.
+- Owner approved install/launch. After moving the verified installer files to D: to preserve space on C:, companion 0.2.6 installed under `D:\RAZA TECH AI`; packaged `app.asar` contains the expected source files and declares version `0.2.6`. Desktop window/process is running.
+- Device's authenticated online status could not be read because the UI accessibility tree exposed no controls and screenshot capture was unavailable. No personal files were deleted; only generated build output/incomplete download from this work were cleaned.
+- Remaining: verify paired-device heartbeat in an authenticated Dashboard session, enable the previously approved capability after online status, and implement/test owner-voice enforcement. Obtain explicit consent before transmitting biometric audio to Detectif.
