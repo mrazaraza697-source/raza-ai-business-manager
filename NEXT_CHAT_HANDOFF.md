@@ -97,6 +97,15 @@ The owner explicitly wants RAZA TECH AI to behave as a general-purpose laptop-an
 ## Next concrete step after this audit
 Map all existing migrations/schema and the desktop foundation branch's actual file tree; then implement the first useful vertical slice: a persistent owner-scoped routine definition + due-run history and scheduler claim flow that can safely create internal tasks. Do not yet advertise general laptop control or full business autonomy. Before any schema change, confirm migration source/history and document RLS/grants; test claim idempotency and timezone calculations.
 
+## Desktop control foundation implemented on 2026-12-28
+- Branch `desktop-notes-reminders` now contains an explicit desktop control mode for Windows.
+- Added typed Electron IPC handlers for manual control enable/disable, bounded mouse click, paste/type text, and scroll actions.
+- Added F8 and in-app emergency stop; control is disabled by default and action state is not continuously active.
+- Every action is confirmation-gated in the renderer and writes a local audit entry.
+- Every completed action attempts a post-action screenshot verification and active-window capture.
+- Arbitrary shell commands, file editing/deletion, browser automation APIs, and continuous recording are not exposed.
+- Code syntax and Electron dependency installation were checked on the Linux development environment.
+- Windows mouse/keyboard behavior, Urdu voice output, screenshot capture, and end-to-end Electron execution remain unverified until the app is run on the owner's Windows 11 PC.
 
 ## Desktop live-control + voice requirements clarified by owner (2026-12-17)
 Owner described concrete target interaction: while their Windows desktop has multiple browser tabs/windows open (The Beauty Vault Facebook Page, TikTok, Instagram, website, and files), they want to speak natural commands such as 'click this, then that' and have RAZA TECH AI visually understand the current screen and operate the real mouse/keyboard across the whole laptop. It should understand the active window/tab and use mouse-like clicks, typing, scrolling, navigation, and file/app operations, not only operate inside its own chat window. The owner also wants The Beauty Vault website audited/maintained: identify unsuitable product images, propose/preview replacements, edit site code/layout where authorized, and publish approved changes; converse with customers. Website image deletion/replacement and republishing are consequential and require backup/preview/owner confirmation, never blind deletion.
