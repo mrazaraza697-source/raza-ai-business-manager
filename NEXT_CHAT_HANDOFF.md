@@ -178,3 +178,12 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - The desktop app's AX tree did not expose its HTML controls and the local screenshot API could not capture it, so I could not read the in-app connected/heartbeat text. The authenticated device's online status is still unverified; no password, pairing code, or token was accessed.
 - Owner requested deleting every laptop file; declined because that would destroy unrelated personal data. Only generated build output and an incomplete installer download created during this work were removed; the verified installer archive is preserved on D:.
 - Next exact step: confirm dashboard shows the existing paired device Online using the already signed-in owner session, then enable the previously approved desktop-control capability. Do not issue actions without fresh owner approval and Windows confirmation. Separately obtain consent before transmitting biometric voice samples to Detectif; the laptop does not yet enforce owner-voice matching.
+
+
+## Desktop heartbeat network repair (2026-12-28)
+- Owner reported `Connection check failed: Error invoking remote method 'raza:device-status': TypeError: fetch failed`.
+- Companion source now retries the saved RAZA API origin and then the production `raza-ai-business-manager.vercel.app` origin with a 12-second timeout.
+- Network failures now return an endpoint-specific status diagnosis instead of exposing only `fetch failed`.
+- Desktop package bumped to `0.2.7`.
+- Commit `caf5e2e` pushed to `fix-desktop-pairing-diagnostics`.
+- GitHub Actions was triggered, but both new runs are waiting on the repository's `action_required` approval gate; the 0.2.7 installer cannot be downloaded until that gate is approved and the jobs run.
