@@ -231,9 +231,45 @@ async function heartbeatPairedDevice() {
     await saveDeviceCredential(record);
   }
 
-  const endpoint = new URL("/api/router?handler=device-control&action=heartbeat", apiBaseUrl);
-  const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken }, body: JSON.stringify({ agent_version: app.getVersion() }) });
-  const data = await response.json().catch(() => ({}));
+  const candidates = [...new Set([apiBaseUrl, "https://raza-ai-business-manager.vercel.app"])];
+  let response = null;
+  let data = {};
+  let lastNetworkError = "";
+  let successfulApiBaseUrl = apiBaseUrl;
+  for (const candidate of candidates) {
+    const endpoint = new URL("/api/router?handler=device-control&action=heartbeat", candidate);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-raza-device-token": record.deviceToken },
+        body: JSON.stringify({ agent_version: app.getVersion() }),
+        signal: controller.signal
+      });
+      data = await response.json().catch(() => ({}));
+      successfulApiBaseUrl = candidate;
+      break;
+    } catch (error) {
+      lastNetworkError = String(error?.cause?.code || error?.name || error?.message || "Network request failed");
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  if (!response) {
+    return {
+      paired: true,
+      online: false,
+      revoked: false,
+      deviceId: record.deviceId,
+      apiBaseUrl,
+      message: `Server tak network connection nahi hua (${lastNetworkError}). Internet/DNS/VPN check karein; Preview URL ab available nahi ho sakta.`
+    };
+  }
+  if (successfulApiBaseUrl !== record.apiBaseUrl) {
+    record.apiBaseUrl = successfulApiBaseUrl;
+    await saveDeviceCredential(record);
+  }
   if (!response.ok) return { paired: true, online: false, revoked: response.status === 401, deviceId: record.deviceId, apiBaseUrl, message: data.error || "Heartbeat failed." };
   if (Array.isArray(data.commands) && data.commands.length) {
     for (const command of data.commands.slice(0, 1)) await processDeviceCommand(record, command);
