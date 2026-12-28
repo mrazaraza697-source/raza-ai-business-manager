@@ -2,6 +2,15 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("razaDesktop", {
   captureScreen: () => ipcRenderer.invoke("raza:screen-snapshot"),
+  enableControl: () => ipcRenderer.invoke("raza:control-enable"),
+  disableControl: () => ipcRenderer.invoke("raza:control-disable"),
+  controlStatus: () => ipcRenderer.invoke("raza:control-status"),
+  desktopAction: (action) => ipcRenderer.invoke("raza:desktop-action", action),
+  onControlState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on("raza:control-state", listener);
+    return () => ipcRenderer.removeListener("raza:control-state", listener);
+  },
   chooseFolder: () => ipcRenderer.invoke("raza:choose-folder"),
   searchFiles: (folder, query) => ipcRenderer.invoke("raza:search-files", folder, query),
   login: (email, password) => ipcRenderer.invoke("raza:auth-login", email, password),

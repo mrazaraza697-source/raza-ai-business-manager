@@ -149,3 +149,73 @@ if (captureScreenButton) captureScreenButton.addEventListener("click", async () 
   } catch (error) { $("screenStatus").textContent = error.message || "Screen capture failed."; }
   finally { captureScreenButton.disabled = false; }
 });
+
+async function refreshControlStatus() {
+  try {
+    const status = await window.razaDesktop.controlStatus();
+    setControlStatus(status);
+  } catch (error) {
+    $("controlStatus").textContent = error.message || "Control status unavailable.";
+  }
+}
+function setControlStatus(status) {
+  $("controlStatus").textContent = status.enabled ? "CONTROL ACTIVE — F8 emergency stop available." : (status.reason || "Control mode stopped.");
+  $("controlToggle").textContent = status.enabled ? "Disable Control Mode" : "Enable Control Mode";
+  $("controlToggle").className = status.enabled ? "danger" : "secondary";
+}
+window.razaDesktop.onControlState?.(setControlStatus);
+$("controlToggle").addEventListener("click", async () => {
+  try {
+    const status = await ( $("controlToggle").textContent.startsWith("Enable") ? window.razaDesktop.enableControl() : window.razaDesktop.disableControl() );
+    setControlStatus(status);
+  } catch (error) {
+    $("controlStatus").textContent = error.message || "Control mode change failed.";
+  }
+});
+$("controlStop").addEventListener("click", async () => {
+  try { setControlStatus(await window.razaDesktop.disableControl()); }
+  catch (error) { $("controlStatus").textContent = error.message || "Emergency stop failed."; }
+});
+function showActionVerification(result) {
+  if (!result?.verification?.imageDataUrl) return;
+  $("actionVerification").src = result.verification.imageDataUrl;
+  $("actionVerification").style.display = "block";
+  $("actionStatus").textContent = "Completed and post-action screenshot captured: " + result.description;
+}
+async function executeApprovedAction(action, previewText) {
+  if (!confirm(previewText + "\n\nConfirm karein aur action execute karein?")) return;
+  $("actionStatus").textContent = "Action execute ho raha hai...";
+  try {
+    const result = await window.razaDesktop.desktopAction(action);
+    showActionVerification(result);
+  } catch (error) {
+    $("actionVerification").style.display = "none";
+    $("actionStatus").textContent = error.message || "Desktop action failed.";
+  }
+}
+$("controlClick").addEventListener("click", async () => {
+  const x = Number($("controlX").value), y = Number($("controlY").value);
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) {
+    $("actionStatus").textContent = "Valid X aur Y coordinates enter karein.";
+    return;
+  }
+  const button = $("controlButton").value;
+  await executeApprovedAction({ type: "click", x, y, button }, `Preview: ${button} click at (${x}, ${y})`);
+});
+$("controlType").addEventListener("click", async () => {
+  const text = $("controlText").value;
+  if (!text.trim()) { $("actionStatus").textContent = "Type/Paste karne ke liye text enter karein."; return; }
+  await executeApprovedAction({ type: "type", text }, `Preview: paste ${text.length} characters into the currently active app:\n\n${text.slice(0, 500)}`);
+});
+$("controlScroll").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") $("controlScrollButton").click();
+});
+$("controlScrollButton").addEventListener("click", async () => {
+  const delta = Number($("controlScroll").value);
+  if (!Number.isInteger(delta) || Math.abs(delta) > 12000) {
+    $("actionStatus").textContent = "Valid scroll amount enter karein (-12000 to 12000).";
+    return;
+  }
+  await executeApprovedAction({ type: "scroll", delta }, `Preview: scroll ${delta > 0 ? "up" : "down"} by ${Math.abs(delta)} units`);
+});
+refreshControlStatus();

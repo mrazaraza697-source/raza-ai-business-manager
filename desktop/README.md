@@ -16,3 +16,12 @@ This is an isolated Electron prototype. It does not change the existing web dash
 4. Run `npm start`.
 
 The desktop package is separate from the root web application's package.
+
+## Desktop control foundation (v0.3)
+- Screen capture remains manual and on-demand.
+- `Enable Control Mode` must be selected before mouse, keyboard, or scroll actions.
+- Every click, paste, or scroll action requires a confirmation dialog in the desktop app.
+- Supported actions are left/right/double-click by screen coordinates, paste text into the active app, and bounded mouse wheel scroll.
+- F8 or the Emergency Stop button disables control mode immediately.
+- Every action creates a local audit entry and a post-action screenshot verification preview.
+- Desktop control is limited to Windows and does not expose arbitrary shell commands.

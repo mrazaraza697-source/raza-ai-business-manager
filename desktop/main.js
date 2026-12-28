@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, desktopCapturer, screen } from "electron";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Notification, desktopCapturer, screen } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
@@ -12,9 +12,37 @@ const SUPABASE_KEY = "sb_publishable_fAsdWFapEKukwd9TA71kYA_oP1yrtAV";
 const API_URL = "https://raza-ai-business-manager.vercel.app/api/router?handler=assistant";
 let mainWindow;
 let authSession = null;
+let controlModeEnabled = false;
+let controlAuditSequence = Date.now();
 
 function isTrustedSender(event) {
   return event.sender === mainWindow?.webContents && event.senderFrame?.url?.startsWith("file://") === true;
+}
+
+function disableControlMode(reason = "Control mode stopped.") {
+  controlModeEnabled = false;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("raza:control-state", { enabled: false, reason });
+  }
+  return { enabled: false, reason };
+}
+
+function validateControlNumber(value, max, fieldName) {
+  if (!Number.isInteger(value) || value < 0 || value > max) {
+    throw new Error(`${fieldName} must be between 0 and ${max}.`);
+  }
+  return value;
+}
+
+async function runPowerShellControl(script) {
+  if (!controlModeEnabled) throw new Error("Pehle Control Mode enable karein.");
+  const result = await execFileAsync(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+    { windowsHide: true, timeout: 5000, maxBuffer: 65536 }
+  );
+  if (!controlModeEnabled) throw new Error("Emergency stop active hai.");
+  return result.stdout.trim();
 }
 
 async function readActiveWindowInfo() {
@@ -108,6 +136,108 @@ function registerSafeHandlers() {
     return { capturedAt: new Date().toISOString(), activeWindow, display: { id: display.id, width: display.size.width, height: display.size.height, scaleFactor: display.scaleFactor }, imageDataUrl: source.thumbnail.toDataURL() };
   });
 
+  ipcMain.handle("raza:control-enable", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    controlModeEnabled = true;
+    return { enabled: true, reason: "Control mode enabled. Emergency stop: F8." };
+  });
+
+  ipcMain.handle("raza:control-disable", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    return disableControlMode("Control mode manually stopped.");
+  });
+
+  ipcMain.handle("raza:control-status", async (event) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    return { enabled: controlModeEnabled, reason: controlModeEnabled ? "Control mode is enabled." : "Control mode is stopped." };
+  });
+
+  ipcMain.handle("raza:desktop-action", async (event, action) => {
+    if (!isTrustedSender(event)) throw new Error("Untrusted request.");
+    if (!controlModeEnabled) throw new Error("Pehle Control Mode enable karein.");
+    if (process.platform !== "win32") throw new Error("Desktop control sirf Windows par available hai.");
+    if (!action || typeof action !== "object") throw new Error("Desktop action invalid hai.");
+
+    const display = screen.getPrimaryDisplay();
+    const maxX = Math.max(0, display.size.width - 1);
+    const maxY = Math.max(0, display.size.height - 1);
+    let description = "";
+
+    if (action.type === "click") {
+      const x = validateControlNumber(action.x, maxX, "X coordinate");
+      const y = validateControlNumber(action.y, maxY, "Y coordinate");
+      const button = action.button === "right" ? "right" : action.button === "double" ? "double" : "left";
+      description = `${button} click at (${x}, ${y})`;
+      const mouseScript = [
+        '$signature = @"',
+        'using System;',
+        'using System.Runtime.InteropServices;',
+        'public static class RazaMouse {',
+        '[DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);',
+        '[DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, int dx, int dy, int dwData, UIntPtr dwExtraInfo);',
+        '}',
+        '"@',
+        'Add-Type -TypeDefinition $signature',
+        `[RazaMouse]::SetCursorPos(${x}, ${y})`,
+        'Start-Sleep -Milliseconds 80',
+        button === "right"
+          ? '[RazaMouse]::mouse_event(0x0008,0,0,0,[UIntPtr]::Zero); [RazaMouse]::mouse_event(0x0010,0,0,0,[UIntPtr]::Zero)'
+          : button === "double"
+            ? '[RazaMouse]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); [RazaMouse]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 70; [RazaMouse]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); [RazaMouse]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)'
+            : '[RazaMouse]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); [RazaMouse]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)',
+        'Write-Output "ok"'
+      ].join("\n");
+      await runPowerShellControl(mouseScript);
+    } else if (action.type === "type") {
+      if (typeof action.text !== "string" || !action.text.trim() || action.text.length > 4000) {
+        throw new Error("Type text 1 se 4000 characters ke darmiyan hona chahiye.");
+      }
+      description = `Type ${action.text.length} characters`;
+      clipboard.writeText(action.text);
+      await runPowerShellControl('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait("^v"); Write-Output "ok"');
+    } else if (action.type === "scroll") {
+      if (!Number.isInteger(action.delta) || Math.abs(action.delta) > 12000) {
+        throw new Error("Scroll delta -12000 se 12000 ke darmiyan integer hona chahiye.");
+      }
+      description = `Scroll ${action.delta > 0 ? "up" : "down"} ${Math.abs(action.delta)} units`;
+      const scrollScript = [
+        '$signature = @"',
+        'using System;',
+        'using System.Runtime.InteropServices;',
+        'public static class RazaScroll {',
+        '[DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, int dx, int dy, int dwData, UIntPtr dwExtraInfo);',
+        '}',
+        '"@',
+        'Add-Type -TypeDefinition $signature',
+        `[RazaScroll]::mouse_event(0x0800,0,0,${action.delta},[UIntPtr]::Zero)`,
+        'Write-Output "ok"'
+      ].join("\n");
+      await runPowerShellControl(scrollScript);
+    } else {
+      throw new Error("Unknown desktop action type.");
+    }
+
+    controlAuditSequence += 1;
+    await appendControlAudit({
+      id: controlAuditSequence,
+      type: action.type,
+      description,
+      createdAt: new Date().toISOString(),
+      verified: false
+    });
+
+    const verification = await capturePrimaryScreenSnapshot();
+    await markLatestControlAuditVerified();
+    await appendControlAudit({
+      id: controlAuditSequence,
+      type: "verification",
+      description: `Post-action screenshot captured for ${description}`,
+      createdAt: new Date().toISOString(),
+      verified: true
+    });
+    return { ok: true, description, verification };
+  });
+
   ipcMain.handle("raza:choose-folder", async (event) => {
     if (!isTrustedSender(event)) throw new Error("Untrusted request.");
     const result = await dialog.showOpenDialog(mainWindow, { title: "Choose a folder to search", properties: ["openDirectory"] });
@@ -144,13 +274,41 @@ const workspaceFile = () => path.join(app.getPath("userData"), "workspace-data.j
 async function readWorkspace() {
   try {
     const data = JSON.parse(await readFile(workspaceFile(), "utf8"));
-    return { notes: Array.isArray(data.notes) ? data.notes : [], reminders: Array.isArray(data.reminders) ? data.reminders : [] };
-  } catch { return { notes: [], reminders: [] }; }
+    return { notes: Array.isArray(data.notes) ? data.notes : [], reminders: Array.isArray(data.reminders) ? data.reminders : [], controlAudit: Array.isArray(data.controlAudit) ? data.controlAudit : [] };
+  } catch { return { notes: [], reminders: [], controlAudit: [] }; }
 }
 async function writeWorkspace(data) {
   const dir = app.getPath("userData");
   await mkdir(dir, { recursive: true });
   await writeFile(workspaceFile(), JSON.stringify(data, null, 2), "utf8");
+}
+async function appendControlAudit(entry) {
+  const data = await readWorkspace();
+  data.controlAudit = [entry, ...(Array.isArray(data.controlAudit) ? data.controlAudit : [])].slice(0, 300);
+  await writeWorkspace(data);
+}
+async function markLatestControlAuditVerified() {
+  const data = await readWorkspace();
+  const latest = data.controlAudit.find(item => item.type !== "verification" && item.id === controlAuditSequence);
+  if (latest) latest.verified = true;
+  await writeWorkspace(data);
+}
+async function capturePrimaryScreenSnapshot() {
+  const activeWindow = await readActiveWindowInfo();
+  const display = screen.getPrimaryDisplay();
+  const sources = await desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: { width: 1600, height: 1000 },
+    fetchWindowIcons: false
+  });
+  const source = sources.find(item => item.display_id === String(display.id)) || sources[0];
+  if (!source || source.thumbnail.isEmpty()) throw new Error("Post-action screen verification capture nahi ho saka.");
+  return {
+    capturedAt: new Date().toISOString(),
+    activeWindow,
+    display: { id: display.id, width: display.size.width, height: display.size.height, scaleFactor: display.scaleFactor },
+    imageDataUrl: source.thumbnail.toDataURL()
+  };
 }
 function cleanText(value, max) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -224,5 +382,14 @@ function createWindow() {
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
 }
-app.whenReady().then(async () => { registerSafeHandlers(); await registerWorkspaceHandlers(); await checkDueReminders(); setInterval(() => checkDueReminders().catch(() => {}), 30000); createWindow(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
-app.on("window-all-closed", () => { authSession = null; if (process.platform !== "darwin") app.quit(); });
+app.whenReady().then(async () => {
+  registerSafeHandlers();
+  await registerWorkspaceHandlers();
+  await checkDueReminders();
+  setInterval(() => checkDueReminders().catch(() => {}), 30000);
+  createWindow();
+  globalShortcut.register("F8", () => disableControlMode("Emergency stop activated by F8."));
+  app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("window-all-closed", () => { authSession = null; disableControlMode("Desktop app closed."); if (process.platform !== "darwin") app.quit(); });
