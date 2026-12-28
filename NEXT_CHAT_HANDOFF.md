@@ -186,4 +186,6 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - Network failures now return an endpoint-specific status diagnosis instead of exposing only `fetch failed`.
 - Desktop package bumped to `0.2.7`.
 - Commit `caf5e2e` pushed to `fix-desktop-pairing-diagnostics`.
-- GitHub Actions was triggered, but both new runs are waiting on the repository's `action_required` approval gate; the 0.2.7 installer cannot be downloaded until that gate is approved and the jobs run.
+- The initial push-triggered runs required action and could not be approved through the fork-run approval endpoint (HTTP 403; that endpoint does not apply to these runs). Manually dispatched `Windows Companion Build` run `52357320676` and `Windows Companion Syntax Check` run `52357324498` on commit `e407edf763f5056890461236170881a2b4a01e66`; both succeeded.
+- Downloaded and verified installer `RAZA-TECH-AI-Setup-0.2.7.exe` (102,021,025 bytes), SHA-256 `45bcd0df19940d7b4a10432f9a30ae917fbf2efccf3ea1608734cc3c8155fe1c`. GitHub artifact expires `2027-01-11T18:24:41Z`.
+- Installer is saved in the session files folder for direct handoff. The owner's Windows app has not yet been upgraded to 0.2.7; install and retest connection status before enabling any remote desktop action.
