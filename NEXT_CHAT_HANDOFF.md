@@ -196,3 +196,5 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - Added corrective migration `20261229060000_allow_any_active_desktop_target.sql`; it preserves the 1-10 action cap, `local_confirmation_required`, 60-second execution window, and optional task ID validation.
 - Updated `docs/windows-companion-agent.md` to document the exact target and confirmation boundaries.
 - Migration is source-only and has NOT been applied to Supabase. Before remote desktop actions can queue, install 0.2.7 and confirm heartbeat online, then apply the migration through the approved database migration process and test with a harmless action.
+- Owner subsequently reported Supabase SQL Editor returned `Success. No rows returned.` after running the corrective migration. Treat it as applied based on owner report; it has not been independently queried/verified from this session.
+- Next exact step: open the installed 0.2.7 Windows companion and press **Refresh connection**. Confirm it reports Connected/Online before using Dashboard actions; each action still needs Dashboard approval and Windows **Allow once**.
