@@ -189,3 +189,10 @@ On `desktop-notes-reminders`, implement a small first vertical slice in this ord
 - The initial push-triggered runs required action and could not be approved through the fork-run approval endpoint (HTTP 403; that endpoint does not apply to these runs). Manually dispatched `Windows Companion Build` run `52357320676` and `Windows Companion Syntax Check` run `52357324498` on commit `e407edf763f5056890461236170881a2b4a01e66`; both succeeded.
 - Downloaded and verified installer `RAZA-TECH-AI-Setup-0.2.7.exe` (102,021,025 bytes), SHA-256 `45bcd0df19940d7b4a10432f9a30ae917fbf2efccf3ea1608734cc3c8155fe1c`. GitHub artifact expires `2027-01-11T18:24:41Z`.
 - Installer is saved in the session files folder for direct handoff. The owner's Windows app has not yet been upgraded to 0.2.7; install and retest connection status before enabling any remote desktop action.
+
+
+## Desktop action schema alignment (2026-12-29)
+- Found a server-side schema regression: dashboard and Windows companion send `target_process: "any"` with explicit local approval, but later migration `20261223000000_desktop_action_queue_schema.sql` restricted inserts to `notepad`.
+- Added corrective migration `20261229060000_allow_any_active_desktop_target.sql`; it preserves the 1-10 action cap, `local_confirmation_required`, 60-second execution window, and optional task ID validation.
+- Updated `docs/windows-companion-agent.md` to document the exact target and confirmation boundaries.
+- Migration is source-only and has NOT been applied to Supabase. Before remote desktop actions can queue, install 0.2.7 and confirm heartbeat online, then apply the migration through the approved database migration process and test with a harmless action.

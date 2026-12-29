@@ -21,6 +21,13 @@ Connect the existing RAZA AI BUSINESS MANAGER web dashboard to one explicitly pa
 6. The companion makes outbound HTTPS heartbeat/poll requests. No inbound port, public tunnel, or firewall opening is required.
 7. The dashboard shows paired device name, online/offline state, last-seen time, and a revoke control.
 
+## Desktop action scope
+- Dashboard requests and the Windows companion use `target_process: "any"` to describe the currently active app.
+- Each action batch is limited to 10 allow-listed mouse/keyboard actions, expires quickly, requires explicit Dashboard approval, and then requires a separate local Windows **Allow once** confirmation.
+- The local agent captures the active window before approval and verifies it has not changed before execution. Emergency stop cancels remaining actions.
+- This does not permit arbitrary shell commands, PowerShell supplied by the dashboard, unrestricted file reads/edits/deletes, or bypassing site/account security.
+- Migration `20261229060000_allow_any_active_desktop_target.sql` corrects the later queue-schema constraint that had regressed the target to Notepad, aligning new database writes with the existing dashboard/agent contract.
+
 ## Security requirements
 - Separate user-session authentication from device authentication. A device credential must be bound to one user and one device.
 - Store only a cryptographic hash of device credentials on the server; compare safely and support rotation/revocation.
